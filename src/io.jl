@@ -65,12 +65,25 @@ Base.close(P::MemPipe) = (closewrite!(P); closeread!(P))
 "A source without anything in it, and a sink for what nobody wants."
 struct NullIO <: IO end
 Base.eof(::NullIO) = true
+Base.bytesavailable(::NullIO) = 0
 Base.readavailable(::NullIO) = UInt8[]
 Base.unsafe_write(::NullIO, ::Ptr{UInt8}, n::UInt) = Int(n)
 Base.write(::NullIO, ::UInt8) = 1
 Base.flush(::NullIO) = nothing
 Base.isopen(::NullIO) = true
 Base.close(::NullIO) = nothing
+
+"What takes the place of a stream that was closed with `<&-` or `>&-`."
+struct ClosedIO <: IO end
+nothinghere(what::String) = throw(SystemError(what, Libc.EBADF))
+Base.eof(::ClosedIO) = nothinghere("read")
+Base.bytesavailable(::ClosedIO) = 0
+Base.readavailable(::ClosedIO) = nothinghere("read")
+Base.unsafe_write(::ClosedIO, ::Ptr{UInt8}, n::UInt) = n == 0 ? 0 : nothinghere("write")
+Base.write(::ClosedIO, ::UInt8) = nothinghere("write")
+Base.flush(::ClosedIO) = nothing
+Base.isopen(::ClosedIO) = false
+Base.close(::ClosedIO) = nothing
 
 # ----------------------------------------------------------------------------
 # the surroundings of a program
@@ -83,8 +96,10 @@ mutable struct World
     dir::String                             # empty: the directory of the Julia process
     env::Any                                # variables of the environment
     terminal::Any                           # what `/dev/tty` stands for: `nothing`, or a source and a sink
+    umask::Int                              # bits that new files do not get; -1: as the Julia process
+    writers::Vector{Any}                    # commands in the background, see shell.jl
 end
-World(in, out, err, dir, env) = World(in, out, err, dir, env, nothing)
+World(in, out, err, dir, env, terminal = nothing) = World(in, out, err, dir, env, terminal, -1, [])
 World() = World(stdin, stdout, stderr, "", ENV)
 
 inworld(W::World, name::String) = isempty(W.dir) || isabspath(name) ? name : joinpath(W.dir, name)
@@ -540,11 +555,21 @@ function openoutput(W::World, name::String, append::Bool)
     (name == "/dev/stderr" || name == "/dev/fd/2") && return W.stderr
     name == "/dev/tty" && W.terminal ≢ nothing && return W.terminal[2]
     try
+        W.umask ≥ 0 && createfile(inworld(W, name), 0o666 & ~W.umask)
         return open(inworld(W, name), append ? "a" : "w")
     catch e
         e isa InterruptException && rethrow()
         return errornumber(e)
     end
+end
+
+"Make an empty file with a certain mode, unless there is something with that name."
+function createfile(path::String, mode::Int)
+    ispath(path) && return
+    F = Base.Filesystem
+    close(F.open(path, F.JL_O_WRONLY | F.JL_O_CREAT, mode))
+    filemode(path) & 0o777 == mode || chmod(path, mode)
+    return
 end
 
 """

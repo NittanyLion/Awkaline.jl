@@ -174,7 +174,12 @@ function awk(args...; stdin::IO = Base.stdin, stdout::IO = Base.stdout, stderr::
         t = shelltext(a)
         t isa String ? push!(words, t) : append!(words, t)
     end
-    code = interruptible(() -> awkmain(words, World(stdin, stdout, stderr, String(dir), env)))
+    W = World(stdin, stdout, stderr, String(dir), env)
+    code = interruptible() do
+        status = awkmain(words, W)
+        stdout isa IOBuffer && waitwriters(W.writers, stdout)
+        status
+    end
     code < 0 && throw(InterruptException())
     return ExitStatus(code, nothing)
 end

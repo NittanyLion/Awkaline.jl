@@ -18,6 +18,15 @@ Julia: the interpreter, the regular expressions, and also the small shell and th
 `system("...")` and pipes. No process is ever started, and there is no `ccall` in the package. It uses two of
 Julia's standard libraries, `Dates` and `Sockets`, and no other packages.
 
+## Installation
+
+The package needs Julia 1.10 or later.
+
+```julia
+using Pkg
+Pkg.add(url = "https://github.com/NittanyLion/Awkaline.jl")
+```
+
 ## The command line
 
 What follows `@awk` is read by the rules of a shell: `'...'`, `"..."`, `$'...'` and `\`, file name patterns
@@ -93,15 +102,18 @@ in `src/hooks.jl`.
 run by a small shell in Julia. It knows quotes, variables, `$(...)`, `$((...))`, redirections, here-documents,
 pipes, `if`, `for`, `while`, `case`, functions and subshells, and these commands:
 
-> `.` `:` `[` `awk` `basename` `bash` `break` `cat` `cd` `chdir` `chmod` `cksum` `clear` `cmp` `comm` `command` `continue` `cp` `cut`
-> `dash` `date` `declare` `diff` `dirname` `echo` `egrep` `env` `eval` `exec` `exit` `expand` `export` `expr` `false` `fgrep` `find` `fold`
-> `gawk` `grep` `hash` `head` `hostname` `id` `join` `kill` `ln` `local` `logname` `ls` `mawk` `mkdir` `mktemp` `mv` `nawk` `nl` `nproc` `od`
-> `paste` `printenv` `printf` `pwd` `read` `readlink` `readonly` `realpath` `return` `rev` `rm` `rmdir` `sed` `seq` `set` `sh` `shift` `sleep`
-> `sort` `source` `stty` `sync` `tac` `tail` `tee` `test` `touch` `tr` `trap` `true` `tty` `type` `typeset` `ulimit` `umask` `uname` `uniq`
-> `unset` `wait` `wc` `which` `whoami` `xargs` `yes`
+> `.` `:` `[` `arch` `awk` `basename` `bash` `break` `cat` `cd` `chdir` `chmod` `cksum` `clear` `cmp`
+> `comm` `command` `continue` `cp` `cut` `dash` `date` `diff` `dir` `dirname` `echo` `egrep` `env` `eval`
+> `exec` `exit` `expand` `export` `expr` `false` `fgrep` `find` `fold` `gawk` `getopts` `grep` `hash` `head`
+> `hostname` `id` `join` `kill` `ln` `local` `logname` `ls` `mawk` `mkdir` `mktemp` `mv` `nawk` `nl` `nproc`
+> `od` `paste` `printenv` `printf` `pwd` `read` `readlink` `readonly` `realpath` `return` `rev` `rm` `rmdir`
+> `sed` `seq` `set` `sh` `shift` `sleep` `sort` `source` `stty` `sync` `tac` `tail` `tee` `test` `touch` `tr`
+> `trap` `true` `tty` `type` `ulimit` `umask` `uname` `uniq` `unset` `wait` `wc` `which` `whoami` `xargs`
+> `yes`
 
-They have the common options, not all of them. Any other command, and any program on your disk, is "not
-found" and gives status 127, because starting it would take a process.
+They have the common options, not all of them. An option that a command does not have is an error; none is
+ignored in silence. Any other command, and any program on your disk, is "not found" and gives status 127,
+because starting it would take a process.
 
 ## What is there
 

@@ -51,11 +51,12 @@ mutable struct ShellParser
     const julia::Bool                                           # `$(...)` may be a Julia expression
     const exprs::Vector{Tuple{Any,Union{Nothing,String}}}       # those, and the word if it may also be a command
     const names::Vector{String}                                 # variables mentioned
+    const partial::Bool                                         # more of the text may follow
 end
-ShellParser(text::AbstractString; julia::Bool = false) =
-    ShellParser(Vector{UInt8}(codeunits(String(text))), 1, [], julia, [], String[])
+ShellParser(text::AbstractString; julia::Bool = false, partial::Bool = julia) =
+    ShellParser(Vector{UInt8}(codeunits(String(text))), 1, [], julia, [], String[], partial)
 "A parser for text within the text."
-subparser(P::ShellParser, text::String) = ShellParser(Vector{UInt8}(codeunits(text)), 1, [], P.julia, P.exprs, P.names)
+subparser(P::ShellParser, text::String) = ShellParser(Vector{UInt8}(codeunits(text)), 1, [], P.julia, P.exprs, P.names, P.partial)
 
 @inline here(P::ShellParser, k::Int = 0) = P.pos + k ≤ length(P.src) ? @inbounds(P.src[P.pos+k]) : 0x00
 atend(P::ShellParser) = P.pos > length(P.src)
@@ -82,7 +83,7 @@ function skipspace!(P::ShellParser)
 end
 
 "After a backslash at the end of a line there has to be more."
-continued(P::ShellParser) = P.julia && atend(P) && throw(ShellSyntax("Syntax error: end of file unexpected", true))
+continued(P::ShellParser) = P.partial && atend(P) && throw(ShellSyntax("Syntax error: end of file unexpected", true))
 
 "Skip newlines as well, and read the here-documents that begin after them."
 function skiplines!(P::ShellParser)
@@ -98,7 +99,7 @@ function newline!(P::ShellParser)
         r, stop, quoted, tabs = popfirst!(P.pending)
         body = UInt8[]
         while true
-            atend(P) && P.julia && throw(ShellSyntax("Syntax error: here-document without `$stop' at its end", true))
+            atend(P) && P.partial && throw(ShellSyntax("Syntax error: here-document without `$stop' at its end", true))
             atend(P) && break
             a = P.pos
             while !atend(P) && here(P) ≠ 0x0a
@@ -452,7 +453,8 @@ charlen(src::Vector{UInt8}, i::Int) = GC.@preserve src max(1, charwidth(pointer(
 "What stands between double quotes, or in a here-document when `stop` is 0."
 function dquoted!(P::ShellParser, out::Vector{Part}, stop::UInt8)
     buf = UInt8[]
-    push!(out, Part(:text, "", true))
+    push!(out, Part(:text, "", true))           # an empty text is a word too
+    from = length(out)
     flush() = isempty(buf) || (push!(out, Part(:text, String(copy(buf)), true)); empty!(buf))
     while true
         if atend(P)
@@ -486,6 +488,8 @@ function dquoted!(P::ShellParser, out::Vector{Part}, stop::UInt8)
         end
     end
     flush()
+    # but `"$@"` is not, when there are no parameters
+    length(out) > from && all(p -> p.kind == :param && p.text == "@" && isempty(p.op), out[from+1:end]) && deleteat!(out, from)
     return
 end
 
@@ -723,7 +727,7 @@ function juliapart!(P::ShellParser, quoted::Bool)
     word = Base.match(r"^\(\s*([A-Za-z_][A-Za-z_0-9]*)", text)
     node = nothing
     if word ≢ nothing && !(ex isa Bool) && findcommand(String(word[1])) ≢ nothing
-        Q = ShellParser(P.src, P.pos + 2, [], true, P.exprs, P.names)
+        Q = ShellParser(P.src, P.pos + 2, [], true, P.exprs, P.names, true)
         kept = length(P.exprs)
         node = try
             n = parselist(Q)
@@ -757,9 +761,9 @@ function parseline(P::ShellParser)
     return n
 end
 
-"Parse a whole command."
-function parseshell(text::AbstractString)
-    P = ShellParser(text)
+"Parse a whole command. With `partial` an error tells whether more text could make it right."
+function parseshell(text::AbstractString; partial::Bool = false)
+    P = ShellParser(text; partial)
     n = parselist(P)
     skiplines!(P)
     atend(P) || unexpected(P)
@@ -782,13 +786,34 @@ mutable struct Shell
     depth::Int
     lookup::Any                 # finds Julia variables, or `nothing`
     exprs::Vector{Any}          # values of Julia expressions
-    options::Set{Char}
+    options::Set{Char}          # letters of `set`; `P` for `pipefail`; `!` if a redirection failed
     terminal::Any               # as in `World`
     strict::Bool                # variables without a value are an error
+    umask::Int                  # bits that new files do not get; -1: as the Julia process
+    fixed::Set{String}          # variables that are read only
+    locals::Vector{Dict{String,Any}}    # for each function at work, what its local variables hide
+    loops::Int                  # loops around the current command
+    tested::Bool                # a failure is looked at, so `set -e` lets it pass
+    traps::Dict{String,String}  # what to do at a signal or, as `EXIT`, at the end
+    pending::Vector{String}     # signals that have arrived
+    jobs::Vector{Any}           # commands in the background, each a `BackgroundJob`
+    job::Any                    # the one that this shell is part of, or `nothing`
+    writers::Vector{Any}        # tasks in the background, shared by all shells of a command
+    place::Tuple{Int,Int}       # how far `getopts` is within an argument
+    root::Any                   # the shell that `$$` stands for
 end
 
 const NEXTPID = Ref(0)
 newpid() = Int(getpid()) + (NEXTPID[] += 1)
+
+"A command that was started with `&`."
+mutable struct BackgroundJob
+    const pid::Int
+    shell::Any
+    task::Any
+    status::Int
+    killed::Int                 # the signal that ended it, or 0
+end
 
 function Shell(W::World; name::String = "sh")
     fds = Any[nothing for _ ∈ 1:10]
@@ -796,23 +821,42 @@ function Shell(W::World; name::String = "sh")
     vars = Dict{String,String}(String(k) => String(v) for (k, v) ∈ W.env)
     exported = Set(keys(vars))
     vars["PWD"] = isempty(W.dir) ? pwd() : W.dir
-    return Shell(vars, exported, String[], name, Dict{String,ShNode}(), fds, W.dir, 0, newpid(), 0, nothing, [], Set{Char}(),
-                 W.terminal, false)
+    sh = Shell(vars, exported, String[], name, Dict{String,ShNode}(), fds, W.dir, 0, newpid(), 0, nothing, [], Set{Char}(),
+               W.terminal, false, W.umask, Set{String}(), [], 0, false, Dict{String,String}(), String[], [], nothing, W.writers, (0, 0), nothing)
+    sh.root = sh
+    return sh
 end
 
-"A copy for a subshell or a stage of a pipe."
+"A copy for a subshell or a stage of a pipe. Signals that are ignored stay so, other traps do not."
 subshell(sh::Shell) = Shell(copy(sh.vars), copy(sh.exported), copy(sh.params), sh.name, copy(sh.funcs), copy(sh.fds),
-                            sh.dir, sh.status, sh.pid, sh.depth + 1, sh.lookup, sh.exprs, copy(sh.options), sh.terminal, sh.strict)
+                            sh.dir, sh.status, sh.pid, sh.depth + 1, sh.lookup, sh.exprs, copy(sh.options), sh.terminal, sh.strict,
+                            sh.umask, copy(sh.fixed), copy.(sh.locals), sh.loops, sh.tested,
+                            isempty(sh.traps) ? Dict{String,String}() : filter(x -> isempty(x[2]), sh.traps), String[], [], sh.job, sh.writers,
+                            sh.place, sh.root)
 
 environment(sh::Shell) = Dict{String,String}(k => sh.vars[k] for k ∈ sh.exported if haskey(sh.vars, k))
+
+"The streams and the rest of the world as a command finds them that this shell starts."
+World(sh::Shell, in = sh.fds[1], out = sh.fds[2], err = sh.fds[3], env = ENV) = World(in, out, err, sh.dir, env, sh.terminal, sh.umask, sh.writers)
+
+"Give a variable a value. One that is read only ends the shell."
+function setvariable!(sh::Shell, name::AbstractString, value::AbstractString, command::String = "")
+    name ∈ sh.fixed && throw(ShellFailure("$(command)$name: is read only", 2))
+    sh.vars[name] = value
+    'a' ∈ sh.options && push!(sh.exported, name)
+    return
+end
+isvariable(name::AbstractString) = Base.match(r"^[A-Za-z_][A-Za-z0-9_]*$", name) ≢ nothing
 
 struct ShellExit <: Exception
     status::Int
 end
-"The shell itself was killed by a signal."
+"A shell was killed by a signal: the given one, or the one at work if that is `nothing`."
 struct ShellKilled <: Exception
     signal::Int
+    shell::Any
 end
+ShellKilled(signal::Int) = ShellKilled(signal, nothing)
 struct ShellJump <: Exception
     kind::Symbol                # :break, :continue, :return
     count::Int
@@ -829,9 +873,10 @@ const SIGPIPE = 13
 Run a command as `sh -c` would. The result is the exit status, or 256 plus the number of
 the signal that ended it.
 """
-function runshell(command::String, W::World; name::String = "sh", params::Vector{String} = String[])
+function runshell(command::String, W::World; name::String = "sh", params::Vector{String} = String[], options::Set{Char} = Set{Char}())
     sh = Shell(W; name)
     sh.params = params
+    sh.options = options
     tree = try
         parseshell(command)
     catch e
@@ -842,16 +887,70 @@ function runshell(command::String, W::World; name::String = "sh", params::Vector
     return runtree(sh, tree)
 end
 
-function runtree(sh::Shell, tree::ShNode)
+"Run a node as all that a shell does, and then its trap for the end."
+runtree(sh::Shell, tree::ShNode) = lastly(sh, ending(() -> runnode(sh, tree), sh))
+"Carry out the trap for the end of a shell. The result is the status with which it ends."
+function lastly(sh::Shell, status::Int)::Int
+    action = isempty(sh.traps) ? "" : pop!(sh.traps, "EXIT", "")
+    if !isempty(action) && status < 256
+        status = ending(sh) do
+            sh.status = status
+            runtext(sh, action)
+            status                              # unless there was an `exit` with another one
+        end
+    end
+    return status
+end
+"The status with which a shell ends that runs `f`; 256 more than the number of a signal that kills it."
+function ending(f, sh::Shell)::Int
     try
-        return runnode(sh, tree) & 0xff
+        return f() & 0xff
     catch e
         e isa ShellExit && return e.status & 0xff
-        e isa ShellKilled && return 256 + e.signal
+        e isa ShellKilled && (e.shell ≡ nothing || e.shell ≡ sh) && return 256 + e.signal
         e isa ShellFailure && (shellmessage(sh, e.msg); return e.status)
-        e isa ShellJump && return 0
+        e isa ShellJump && return e.kind == :return ? e.count & 0xff : 0
         rethrow()
     end
+end
+
+"Run commands that are given as text, such as those of a trap."
+function runtext(sh::Shell, text::String, command::String = "")
+    tree = try
+        parseshell(text)
+    catch e
+        e isa ShellSyntax || rethrow()
+        throw(ShellFailure(command * e.msg, 2))
+    end
+    return runnode(sh, tree)
+end
+
+"Carry out the traps for the signals that have arrived."
+function runtraps(sh::Shell, status::Int)
+    while !isempty(sh.pending)
+        action = get(sh.traps, popfirst!(sh.pending), "")
+        sh.status = status
+        isempty(action) || runtext(sh, action)
+    end
+    sh.status = status
+    return
+end
+
+"Wait for the commands in the background that may still write to a stream."
+function waitwriters(writers::Vector{Any}, io)
+    for (job, fds) ∈ copy(writers)
+        any(x -> x ≡ io, fds) && wait(job.task)
+    end
+end
+"Close a pipe behind a command, but not before the last of those that write to it is done."
+function release(io::MemPipe, writers::Vector{Any})
+    any(w -> any(x -> x ≡ io, w[2]) && !istaskdone(w[1].task), writers) || return closewrite!(io)
+    @async try
+        waitwriters(writers, io)
+    finally
+        closewrite!(io)
+    end
+    return
 end
 
 function shellmessage(sh::Shell, text::String)
@@ -874,29 +973,36 @@ function runnode(sh::Shell, n::ShNode)::Int
     if k == :list
         for x ∈ n.kids
             sh.status = runnode(sh, x)
-            'e' ∈ sh.options && sh.status ≠ 0 && x.kind ∈ (:simple, :pipe, :subshell) && throw(ShellExit(sh.status))
         end
         return sh.status
-    elseif k == :simple
-        return runsimple(sh, n)
-    elseif k == :pipe
-        return runpipe(sh, n)
+    elseif 'n' ∈ sh.options
+        return 0
+    elseif k == :simple || k == :pipe || k == :subshell
+        status = k == :simple ? runsimple(sh, n) : k == :pipe ? runpipe(sh, n) : guarded(redirected(subshell(sh), n.redirs), n.kids[1])
+        isempty(sh.pending) || runtraps(sh, status)
+        sh.job ≡ nothing || sh.job.killed == 0 || throw(ShellKilled(sh.job.killed, sh.job.shell))
+        status ≠ 0 && 'e' ∈ sh.options && !sh.tested && throw(ShellExit(status))
+        return status
     elseif k == :not
-        return Int(runnode(sh, n.kids[1]) == 0)
+        return Int(runtested(sh, n.kids[1]) == 0)
     elseif k == :and || k == :or
-        sh.status = runnode(sh, n.kids[1])
+        sh.status = runtested(sh, n.kids[1])
         (sh.status == 0) == (k == :and) && (sh.status = runnode(sh, n.kids[2]))
         return sh.status
     elseif k == :background
         child = subshell(sh)
         child.fds[1] = NullIO()
-        @async guarded(child, n.kids[1])
+        child.tested = false
+        job = BackgroundJob(newpid(), child, nothing, 0, 0)
+        child.job = job
+        job.task = @async (job.status = guarded(child, n.kids[1]))
+        push!(sh.jobs, job)
+        filter!(w -> !istaskdone(w[1].task), sh.writers)
+        push!(sh.writers, (job, copy(child.fds)))
         return 0
     elseif k == :function
         sh.funcs[n.name] = n.kids[1]
         return 0
-    elseif k == :subshell
-        return guarded(redirected(subshell(sh), n.redirs), n.kids[1])
     end
     isempty(n.redirs) && return runcompound(sh, n)
     saved = copy(sh.fds)
@@ -910,6 +1016,17 @@ function runnode(sh::Shell, n::ShNode)::Int
     end
 end
 
+"Run a node as a condition."
+function runtested(sh::Shell, n::ShNode)
+    before = sh.tested
+    sh.tested = true
+    try
+        return runnode(sh, n)
+    finally
+        sh.tested = before
+    end
+end
+
 redirected(sh::Shell, redirs) = (isempty(redirs) || redirect!(sh, redirs, Any[]) || (sh.options = Set('!')); sh)
 
 function runcompound(sh::Shell, n::ShNode)::Int
@@ -919,13 +1036,13 @@ function runcompound(sh::Shell, n::ShNode)::Int
     elseif k == :if
         i = 1
         while i < length(n.kids)
-            runnode(sh, n.kids[i]) == 0 && return runnode(sh, n.kids[i+1])
+            runtested(sh, n.kids[i]) == 0 && return runnode(sh, n.kids[i+1])
             i += 2
         end
         return i == length(n.kids) ? runnode(sh, n.kids[i]) : 0
     elseif k == :while || k == :until
         status = 0
-        while (runnode(sh, n.kids[1]) == 0) == (k == :while)
+        while (runtested(sh, n.kids[1]) == 0) == (k == :while)
             go, status = loopbody(sh, n.kids[2])
             go || break
             GC.safepoint()
@@ -934,7 +1051,7 @@ function runcompound(sh::Shell, n::ShNode)::Int
     elseif k == :for
         status = 0
         for w ∈ expandwords(sh, n.words)
-            sh.vars[n.name] = w
+            setvariable!(sh, n.name, w)
             go, status = loopbody(sh, n.kids[1])
             go || break
         end
@@ -951,34 +1068,28 @@ function runcompound(sh::Shell, n::ShNode)::Int
 end
 
 function loopbody(sh::Shell, body::ShNode)
+    sh.loops += 1
     try
         return (true, runnode(sh, body))
     catch e
         e isa ShellJump && e.kind ≠ :return || rethrow()
-        e.count > 1 && throw(ShellJump(e.kind, e.count - 1))
+        e.count > 1 && sh.loops > 1 && throw(ShellJump(e.kind, e.count - 1))
         return (e.kind == :continue, 0)
+    finally
+        sh.loops -= 1
     end
 end
 
 "Run a node in a shell of its own; the result is a status below 256."
 function guarded(sh::Shell, n::ShNode)::Int
-    '!' ∈ sh.options && return 2
-    try
-        return runnode(sh, n) & 0xff
-    catch e
-        e isa ShellExit && return e.status & 0xff
-        e isa ShellKilled && return sh.depth > 0 ? 128 + e.signal : rethrow()
-        e isa ShellFailure && (shellmessage(sh, e.msg); return e.status)
-        e isa ShellJump && return 0
-        rethrow()
-    end
+    return '!' ∈ sh.options ? 2 : endstatus(runtree(sh, n))
 end
 
 function runpipe(sh::Shell, n::ShNode)::Int
     m = length(n.kids)
     tasks = Task[]
     from = sh.fds[1]
-    last = 0
+    statuses = zeros(Int, m)
     for (j, x) ∈ enumerate(n.kids)
         child = subshell(sh)
         child.fds[1] = from
@@ -987,17 +1098,20 @@ function runpipe(sh::Shell, n::ShNode)::Int
         source = from
         function stage()
             try
-                return guarded(child, x)
+                statuses[j] = guarded(child, x)
             finally
-                pipe ≡ nothing || closewrite!(pipe)
                 j > 1 && closeread!(source::MemPipe)
+                if pipe ≢ nothing
+                    isempty(sh.writers) || waitwriters(sh.writers, pipe)
+                    closewrite!(pipe)
+                end
             end
         end
         if j < m
             push!(tasks, @async stage())
             from = pipe
         else
-            last = stage()
+            stage()
         end
     end
     for t ∈ tasks
@@ -1007,7 +1121,8 @@ function runpipe(sh::Shell, n::ShNode)::Int
             e isa TaskFailedException ? throw(e.task.exception) : rethrow()
         end
     end
-    return last
+    k = 'P' ∈ sh.options ? findlast(≠(0), statuses) : m
+    return k ≡ nothing ? 0 : statuses[k]
 end
 
 closestream(io) = try close(io) catch end
@@ -1035,14 +1150,17 @@ function redirect!(sh::Shell, redirs::Vector{Redirection}, opened::Vector{Any})
                 continue
             end
         end
-        W = World(sh.fds[1], sh.fds[2], sh.fds[3], sh.dir, ENV, sh.terminal)
+        W = World(sh)
         io = if name == "/dev/null"
             NullIO()
+        elseif r.op == ">" && 'C' ∈ sh.options && isfile(inworld(W, name))
+            Int(Libc.EEXIST)
         elseif r.op == "<"
             openinput(W, name)
         elseif r.op == "<>"
-            isfile(inworld(W, name)) || touch(inworld(W, name))
-            openinput(W, name)
+            io = ispath(inworld(W, name)) ? nothing : openoutput(W, name, true)
+            io isa IO && close(io)
+            io isa Int ? io : openinput(W, name)
         else
             openoutput(W, name, endswith(r.op, ">>"))
         end
@@ -1060,23 +1178,29 @@ function redirect!(sh::Shell, redirs::Vector{Redirection}, opened::Vector{Any})
     return true
 end
 
-function runsimple(sh::Shell, n::ShNode)::Int
-    sh.status, before = 0, sh.status
-    args = String[]
+"With `set -x`: show what is about to be done."
+function trace(sh::Shell, words::Vector{String}, err = sh.fds[3])
+    'x' ∈ sh.options && err ≢ nothing || return
     try
-        sh.status = before
-        args = expandwords(sh, n.words)
+        write(err, get(sh.vars, "PS4", "+ "), join(words, ' '), "\n")
+        flush(err)
     catch e
-        e isa ShellFailure || rethrow()
-        shellmessage(sh, e.msg)
-        sh.depth == 0 && throw(ShellExit(e.status))
-        return e.status
+        e isa InterruptException && rethrow()
     end
+    return
+end
+
+function runsimple(sh::Shell, n::ShNode)::Int
+    args = expandwords(sh, n.words)
     if isempty(args)
         sh.status = 0
+        done = String[]
         for (name, w) ∈ n.assigns
-            sh.vars[name] = expandstring(sh, w)
+            s = expandstring(sh, w)
+            setvariable!(sh, name, s)
+            push!(done, "$name=$s")
         end
+        isempty(done) || trace(sh, done)
         status = sh.status                      # of a command substitution
         if !isempty(n.redirs)
             saved = copy(sh.fds)
@@ -1091,13 +1215,14 @@ function runsimple(sh::Shell, n::ShNode)::Int
     saved = copy(sh.fds)
     opened = Any[]
     kept = [(name, get(sh.vars, name, nothing), name ∈ sh.exported) for (name, _) ∈ n.assigns]
-    lasting = args[1] ∈ ("exec", "export", "eval", ":", ".")
+    lasting = args[1] ∈ SPECIALCOMMANDS && !haskey(sh.funcs, args[1])
     try
-        redirect!(sh, n.redirs, opened) || return 2
+        redirect!(sh, n.redirs, opened) || return args[1] ∈ SPECIALCOMMANDS ? throw(ShellExit(2)) : 2
         for (name, w) ∈ n.assigns
-            sh.vars[name] = expandstring(sh, w)
-            push!(sh.exported, name)
+            setvariable!(sh, name, expandstring(sh, w))
+            lasting || push!(sh.exported, name)
         end
+        'x' ∈ sh.options && trace(sh, [["$name=$(sh.vars[name])" for (name, _) ∈ n.assigns]; args], saved[3])
         return invoke(sh, args)
     finally
         if args[1] == "exec" && length(args) == 1
@@ -1125,24 +1250,35 @@ struct Invocation
     sh::Shell
 end
 
-"Commands that a shell runs itself; a signal such as the one for a broken pipe then ends the shell."
-const BUILTINCOMMANDS = Set([".", ":", "[", "cd", "chdir", "command", "echo", "eval", "exec", "export", "false", "hash", "kill",
-    "printf", "pwd", "read", "readonly", "set", "test", "trap", "true", "type", "ulimit", "umask", "unset", "wait"])
+"Commands of the shell itself whose errors end it, and after which assignments in front of them last."
+const SPECIALCOMMANDS = Set([".", ":", "break", "continue", "eval", "exec", "exit", "export", "local", "readonly", "return", "set", "shift", "trap", "unset"])
+"All commands that a shell runs itself; a signal such as the one for a broken pipe then ends the shell."
+const BUILTINCOMMANDS = union(SPECIALCOMMANDS, ["[", "cd", "chdir", "command", "echo", "false", "getopts", "hash", "kill", "local", "printf", "pwd",
+    "read", "test", "true", "type", "ulimit", "umask", "wait"])
 
 "Run a function of the shell or a command."
-function invoke(sh::Shell, args::Vector{String})::Int
+function invoke(sh::Shell, args::Vector{String}; functions::Bool = true)::Int
     name = args[1]
-    f = get(sh.funcs, name, nothing)
+    f = functions ? get(sh.funcs, name, nothing) : nothing
     if f ≢ nothing
-        saved = sh.params
-        sh.params = args[2:end]
+        params, loops, options = sh.params, sh.loops, sh.options
+        sh.params, sh.loops = args[2:end], 0
+        push!(sh.locals, Dict{String,Any}())
         try
             return runnode(sh, f)
         catch e
             e isa ShellJump && e.kind == :return || rethrow()
             return e.count
         finally
-            sh.params = saved
+            sh.params, sh.loops = params, loops
+            for (x, old) ∈ pop!(sh.locals)
+                if x == "-"
+                    sh.options = old
+                else
+                    old[1] ≡ nothing ? delete!(sh.vars, x) : (sh.vars[x] = old[1])
+                    old[2] ? push!(sh.exported, x) : delete!(sh.exported, x)
+                end
+            end
         end
     end
     command = findcommand(name)
@@ -1157,8 +1293,8 @@ function invoke(sh::Shell, args::Vector{String})::Int
         shellmessage(sh, "$name: not found")
         return 127
     end
-    out = sh.fds[2] ≡ nothing ? NullIO() : sh.fds[2]
-    C = Invocation(basename(name), args[2:end], sh.fds[1] ≡ nothing ? NullIO() : sh.fds[1],
+    out = sh.fds[2] ≡ nothing ? ClosedIO() : sh.fds[2]
+    C = Invocation(basename(name), args[2:end], sh.fds[1] ≡ nothing ? ClosedIO() : sh.fds[1],
                    Writer("standard output", out; owned = false), sh.fds[3] ≡ nothing ? NullIO() : sh.fds[3], sh)
     try
         status = command(C)
@@ -1166,28 +1302,37 @@ function invoke(sh::Shell, args::Vector{String})::Int
         return status isa Int ? status : 0
     catch e
         if isbroken(e)
-            name ∈ BUILTINCOMMANDS && throw(ShellKilled(SIGPIPE))
-            return 128 + SIGPIPE
+            builtin = name ∈ BUILTINCOMMANDS
+            action = get(sh.traps, "PIPE", nothing)
+            if action ≡ nothing || !(builtin || isempty(action))
+                builtin && throw(ShellKilled(SIGPIPE))
+                return 128 + SIGPIPE
+            end
+            isempty(action) || push!(sh.pending, "PIPE")
+            complain(C, "write error: Broken pipe")
+            return 1
         elseif e isa SystemError || e isa Base.IOError
-            complain(C, "write error: $(errortext(errornumber(e)))")
+            complain(C, "$(e isa SystemError && e.prefix == "read" ? "read" : "write") error: $(errortext(errornumber(e)))")
             return 1
         elseif e isa ShellExit || e isa ShellKilled || e isa ShellJump
             flushwriter!(C.out)
         end
         rethrow()
+    finally
+        C.err isa IOStream && try flush(C.err) catch end
     end
 end
 
 "A file with shell or awk commands; `nothing` if it is something else."
 function runscript(sh::Shell, name::String, args::Vector{String})
     path = isabspath(name) ? name : joinpath(isempty(sh.dir) ? pwd() : sh.dir, name)
-    isfile(path) || return nothing
+    isfile(path) && (Sys.iswindows() || permits(stat(path), 1)) || return nothing
     text = try read(path, String) catch; return nothing end
     first = Base.match(r"^#!\s*(\S+)\s*(.*)", text)
     interpreter = first ≡ nothing ? "sh" : basename(first.captures[1])
     if interpreter ∈ ("sh", "bash", "dash")
         isvalid(text) || return nothing
-        W = World(sh.fds[1], sh.fds[2], sh.fds[3], sh.dir, environment(sh), sh.terminal)
+        W = World(sh, sh.fds[1], sh.fds[2], sh.fds[3], environment(sh))
         return endstatus(runshell(text, W; name, params = args))
     elseif interpreter ∈ ("awk", "gawk", "nawk", "mawk")
         options = split(first.captures[2])
@@ -1268,9 +1413,10 @@ function expandparts!(F::Fields, sh::Shell, parts::Word, divide::Bool)
                 p.kind == :julia ? juliavalue(sh, p) : string(arithmetic(sh, expandstring(sh, p.word)))
         if value isa Vector{String}
             if divide
+                asis = p.quoted || p.kind == :julia || p.text ∉ ("@", "*")
                 for (k, s) ∈ enumerate(value)
                     k > 1 && finishfield!(F)
-                    addtext!(F, s, true)
+                    asis ? addtext!(F, s, true) : addsplit!(F, sh, s)
                 end
             else
                 addtext!(F, join(value, ' '), true)
@@ -1350,9 +1496,9 @@ function plainparameter(sh::Shell, name::String)
     elseif name == "\$"
         return string(sh.pid)
     elseif name == "!"
-        return nothing
+        return isempty(sh.jobs) ? nothing : string(sh.jobs[end].pid)
     elseif name == "-"
-        return join(sort!(collect(sh.options)))
+        return join(c for (_, c) ∈ reverse(SHELLOPTIONS) if c ∈ sh.options && islowercase(lowercase(c)) && c ≠ 'P')
     elseif sh.lookup ≢ nothing
         v = sh.lookup(name)
         v ≡ nothing || return v
@@ -1383,6 +1529,7 @@ function parameter(sh::Shell, p::Part)
     text = v ≡ nothing ? "" : v isa Vector{String} ? join(v, ' ') : v
     isset = v ≢ nothing && !(v isa Vector{String} && isempty(v))
     if op == "length"
+        v ≡ nothing && 'u' ∈ sh.options && throw(ShellFailure("$name: parameter not set", 2))
         return string(v isa Vector{String} && name ∈ ("@", "*") ? length(v) : charcount(text, false))
     elseif op ∈ (":-", "-", ":=", "=", ":?", "?")
         (startswith(op, ':') ? isset && !isempty(text) : isset) && return v
@@ -1390,7 +1537,7 @@ function parameter(sh::Shell, p::Part)
             return p.word
         elseif endswith(op, '=')
             s = expandstring(sh, p.word)
-            sh.vars[name] = s
+            setvariable!(sh, name, s)
             return s
         end
         s = isempty(p.word) ? (startswith(op, ':') ? "parameter not set or null" : "parameter not set") : expandstring(sh, p.word)
@@ -1463,7 +1610,9 @@ function substitution(sh::Shell, n::ShNode)
     child = subshell(sh)
     out = IOBuffer()
     child.fds[2] = out
+    child.tested = false
     sh.status = guarded(child, n)
+    isempty(sh.writers) || waitwriters(sh.writers, out)
     data = take!(out)
     k = length(data)
     while k > 0 && data[k] == 0x0a
@@ -1649,14 +1798,14 @@ function arithmetic(sh::Shell, text::String)::Int
         if t == "++" || t == "--"
             name = take()
             x = value(name) + (t == "++" ? 1 : -1)
-            sh.vars[name] = string(x)
+            setvariable!(sh, name, string(x))
             return x
         end
         isdigit(t[1]) && return something(tonumber(t), 0)
         (isletter(t[1]) || t[1] == '_') || bad()
         x = value(t)
         if peek() == "++" || peek() == "--"
-            sh.vars[t] = string(x + (take() == "++" ? 1 : -1))
+            setvariable!(sh, t, string(x + (take() == "++" ? 1 : -1)))
         end
         return x
     end
@@ -1684,7 +1833,7 @@ function arithmetic(sh::Shell, text::String)::Int
             op = take()
             y = assignment()
             x = op == "=" ? y : apply(op[1:end-1], value(name), y)
-            sh.vars[name] = string(x)
+            setvariable!(sh, name, string(x))
             return x
         end
         return conditional()
@@ -1730,13 +1879,13 @@ function environment(I::Interp{N}) where {N}
 end
 
 function startcommand(I::Interp, command::String, in, out; terminal = nothing)
-    W = World(in, out, I.world.stderr, I.world.dir, environment(I), terminal)
+    W = World(in, out, I.world.stderr, I.world.dir, environment(I), terminal, I.world.umask, I.world.writers)
     job = Job(command, nothing, 0)
     job.task = @async try
         job.status = runshell(command, W)
     finally
         in isa MemPipe && closeread!(in)
-        out isa MemPipe && closewrite!(out)
+        out isa MemPipe && release(out, W.writers)
     end
     return job
 end

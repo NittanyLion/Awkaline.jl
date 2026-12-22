@@ -433,7 +433,7 @@ function awkmain(args::Vector{String}, W::World = World(); name::String = "awk")
         C = commandline(W, name, args)
         checkoptions!(W, name, C)
         N = C.opts.bignum ? Big : Float64
-        W = World(W.stdin, W.stdout, W.stderr, W.dir, W.env, W.terminal)    # the program may change it
+        W = World(W.stdin, W.stdout, W.stderr, W.dir, W.env, W.terminal, W.umask, W.writers)    # the program may change it
         I = newinterp(N, C.opts, Program(), W, name)
         execute() = Base.invokelatest(runcommand, I, C, args)::Int
         # in Julia 1.10 the precision is not that of a task but of all tasks
