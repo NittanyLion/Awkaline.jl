@@ -689,7 +689,7 @@ function sedscript(pieces::Vector{Tuple{String,Any}}, ere::Bool, sandbox::Bool)
     for c ∈ out
         if c.name ∈ "btT"
             c.target[] = isempty(c.text) ? length(out) + 1 : get(labels, c.text, 0)
-            c.target[] == 0 && throw(CommandError("can't find label for jump to `$(c.text)'"))
+            c.target[] == 0 && throw(CommandError("can't find label for jump to `$(c.text)'", 4))
         end
     end
     return out, silent
@@ -1041,7 +1041,7 @@ end
                 code < 0 || break
                 path = fullpath(C, name)
                 if !isfile(path)
-                    complain(C, ispath(path) ? "couldn't edit $name: not a regular file" : "can't read $name: No such file or directory")
+                    complain(C, ispath(path) ? "couldn't edit $name: not a regular file" : "can't read $name: $(absence(path))")
                     status = max(status, ispath(path) ? 4 : 2)
                     continue
                 end
@@ -1116,7 +1116,7 @@ end
         return parse(Int, text)
     end
     glob(p, fold) = (p = fold ? lowercase(p) : p; s -> globmatches(p, fold ? lowercase(s) : s))
-    reference(name) = (f = take(name); s = stat(fullpath(C, f)); ispath(s) ? s : throw(CommandError("‘$(f)’: No such file or directory")))
+    reference(name) = (f = take(name); s = stat(fullpath(C, f)); ispath(s) ? s : throw(CommandError("‘$(f)’: $(absence(fullpath(C, f)))")))
     function output(name)                       # where `-fprint` and the like write
         file = take(name)
         return get!(sinks, file) do
@@ -1367,7 +1367,7 @@ end
     for r ∈ roots
         root[] = r
         s = lstat(fullpath(C, r))
-        ispath(s) ? visit(r, 0, s.device) : (complain(C, "‘$(r)’: No such file or directory"); status = 1)
+        ispath(s) ? visit(r, 0, s.device) : (complain(C, "‘$(r)’: $(absence(fullpath(C, r)))"); status = 1)
     end
     foreach(f -> f(), batches)
     foreach(w -> (flushwriter!(w); w.dst ∈ (C.out.dst, C.err) || closestream(w.dst)), values(sinks))

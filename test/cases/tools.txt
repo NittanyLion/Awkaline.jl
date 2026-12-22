@@ -1,0 +1,1517 @@
+# The shell and its commands: every line of the input is one call of `system`.
+# The output is that of GNU Awk 5.3.2 with dash and the GNU tools, standard output and error together,
+# without the lines that point to `--help`.
+
+%% program
+{ system($0) }
+%% input
+mkdir -p full/x x; echo keep > full/x/k; echo new > x/n
+mv x full; echo $?
+cat full/x/k x/n
+cp -r x full; echo $?
+ls full/x; cat full/x/k full/x/n
+mkdir y; mv y full; ls full; ls y
+%% output
+mv: cannot overwrite 'full/x': Directory not empty
+1
+keep
+new
+0
+k
+n
+keep
+new
+x
+y
+ls: cannot access 'y': No such file or directory
+
+%% program
+{ system($0) }
+%% input
+echo one > a; echo two > b
+echo n | rm -i a; echo $?; ls a
+echo y | rm -i a; echo $?; ls a
+echo y > yes; rm -i b < yes; ls b yes
+rm -I yes; rm -f nosuch; echo $?; rm nosuch; echo $?; rm; echo $?
+rm -f; echo $?; rm -rf ""; echo $?; ls
+%% output
+rm: remove regular file 'a'? 0
+a
+rm: remove regular file 'a'? 0
+ls: cannot access 'a': No such file or directory
+rm: remove regular file 'b'? ls: cannot access 'b': No such file or directory
+yes
+0
+rm: cannot remove 'nosuch': No such file or directory
+1
+rm: missing operand
+1
+0
+0
+a.awk
+bad.awk
+b.awk
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+
+%% program
+{ system($0) }
+%% input
+echo one > a; echo two > b
+mv -n a b; echo $?; cat a b
+cp -n a b 2>/dev/null; cat b
+echo n | mv -i a b; cat a b
+echo n | cp -i a b; cat b
+echo y | cp -i a b; echo; cat b
+echo y | mv -i a b; echo; cat b; ls a
+%% output
+0
+one
+two
+two
+mv: overwrite 'b'? one
+two
+cp: overwrite 'b'? two
+cp: overwrite 'b'? 
+one
+mv: overwrite 'b'? 
+one
+ls: cannot access 'a': No such file or directory
+
+%% program
+{ system($0) }
+%% input
+mkdir d; echo one > d/a; echo two > b
+rm d; echo $?; rm -d d; echo $?; rmdir d; echo $?; ls d
+mv b d; ls; ls d
+mv d/a d/b .; ls; rmdir d; ls -d d; echo $?
+mkdir -p p/q/r; rmdir -p p/q/r; ls
+mkdir p p; echo $?; mkdir p/q/r; echo $?; mkdir -v p/q; rm -rv p
+%% output
+rm: cannot remove 'd': Is a directory
+1
+rm: cannot remove 'd': Directory not empty
+1
+rmdir: failed to remove 'd': Directory not empty
+1
+a
+a.awk
+bad.awk
+b.awk
+d
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+a
+b
+a
+a.awk
+b
+bad.awk
+b.awk
+d
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+ls: cannot access 'd': No such file or directory
+2
+a
+a.awk
+b
+bad.awk
+b.awk
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+mkdir: cannot create directory ‘p’: File exists
+1
+mkdir: cannot create directory ‘p/q/r’: No such file or directory
+1
+mkdir: created directory 'p/q'
+removed directory 'p/q'
+removed directory 'p'
+
+%% program
+{ system($0) }
+%% input
+echo one > a; echo two > b; mkdir d
+mv a a; echo $?; cp a a; echo $?; ln -f a a; echo $?; cat a
+mv a b nosuch; echo $?; cp a b nosuch; echo $?; cp a nosuch/; echo $?; mv a nosuch/x; echo $?
+mv d d/e; echo $?; cp d e; echo $?; cp a; echo $?; cp; echo $?
+cp a b d; ls d; cp nosuch a d; echo $?; cp -t d a; cp -T a b; cat b
+mv -v a c; mv -t d c b; ls; ls d
+%% output
+mv: 'a' and 'a' are the same file
+1
+cp: 'a' and 'a' are the same file
+1
+ln: 'a' and 'a' are the same file
+1
+one
+mv: target 'nosuch': No such file or directory
+1
+cp: target 'nosuch': No such file or directory
+1
+cp: cannot create regular file 'nosuch/': Not a directory
+1
+mv: cannot move 'a' to 'nosuch/x': No such file or directory
+1
+mv: cannot move 'd' to a subdirectory of itself, 'd/e'
+1
+cp: -r not specified; omitting directory 'd'
+1
+cp: missing destination file operand after 'a'
+1
+cp: missing file operand
+1
+a
+b
+cp: cannot stat 'nosuch': No such file or directory
+1
+one
+renamed 'a' -> 'c'
+a.awk
+bad.awk
+b.awk
+d
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+a
+b
+c
+
+%% program
+{ system($0) }
+%% input
+echo one > a; echo two > b; chmod 640 a
+cp a c; cp -p a p; stat() { ls -l "$@" | cut -c1-10; }; stat a p
+touch -d '2020-01-02 03:04:05' a; cp -p a q; date -r q '+%F %T'
+cp -u a b; cat b; touch -d '2019-01-01' b; cp -u a b; cat b
+sleep 0.02; echo long line > a; mv -u a b; cat b; ls a
+cp -v b e; ls; cat e; cp -l b hard; echo more >> hard; cat b
+%% output
+-rw-r-----
+-rw-r-----
+2020-01-02 03:04:05
+two
+one
+long line
+ls: cannot access 'a': No such file or directory
+'b' -> 'e'
+a.awk
+b
+bad.awk
+b.awk
+c
+e
+f1
+f2
+f3
+lib.awk
+p
+prog1.awk
+prog2.awk
+prog.awk
+q
+long line
+long line
+more
+
+%% program
+{ system($0) }
+%% input
+mkdir d; echo one > d/a; ln -s a l; ln -s nowhere broken; ln -s d ld; echo one > a
+readlink l broken ld; readlink a; echo $?; readlink -f broken | sed 's,.*/,,'
+cp l copy; ls -F; cp -P l keep; readlink keep; cp -r ld r1; ls -F r1; cp -R d r2; ls r2
+rm ld; ls d; rm -r l; cat a
+ln -s a l; ln -s a l; echo $?; ln -sf d l; readlink l; ln -sfn a l; readlink l
+ln a hard; echo more >> hard; cat a; ln nosuch x; echo $?; ln -s x x; cat x
+cp broken c; echo $?; cat broken; echo $?; test -e broken; echo $?; test -L broken; echo $?
+%% output
+a
+nowhere
+d
+1
+nowhere
+a
+a.awk
+bad.awk
+b.awk
+broken@
+copy
+d/
+f1
+f2
+f3
+l@
+ld@
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+a
+r1@
+a
+a
+one
+ln: failed to create symbolic link 'l': File exists
+1
+d
+a
+one
+more
+ln: failed to access 'nosuch': No such file or directory
+1
+cat: x: Too many levels of symbolic links
+cp: cannot stat 'broken': No such file or directory
+1
+cat: broken: No such file or directory
+1
+1
+0
+
+%% program
+{ system($0) }
+%% input
+umask 022; touch f; mkdir d; ls -ld f d | cut -c1-10
+umask 077; touch g; mkdir e; ls -ld g e | cut -c1-10; umask; umask -S; umask u=rwx,go=; umask
+touch h; chmod 600 h; ls -l h | cut -c1-10; chmod u+x,g=u h; ls -l h | cut -c1-10; chmod a-w h; ls -l h | cut -c1-10
+chmod -v 644 h; chmod -c 644 h; chmod +x h; chmod o= h; ls -l h | cut -c1-10; chmod 1777 d; ls -ld d | cut -c1-10
+mkdir -m 700 m; ls -ld m | cut -c1-10; mkdir s; touch s/f; chmod -R 700 s; ls -lR s | grep -v total | cut -c1-10
+chmod zz h; echo $?; chmod 999 h; echo $?; chmod 644 nosuch; echo $?; chmod; echo $?; chmod 644; echo $?
+%% output
+drwxr-xr-x
+-rw-r--r--
+drwx------
+-rw-------
+0077
+u=rwx,g=,o=
+0077
+-rw-------
+-rwxrwx---
+-r-xr-x---
+mode of 'h' changed from 0550 (r-xr-x---) to 0644 (rw-r--r--)
+-rwxr-x---
+drwxrwxrwt
+drwx------
+s:
+-rwx------
+chmod: invalid mode: ‘zz’
+1
+chmod: invalid mode: ‘999’
+1
+chmod: cannot access 'nosuch': No such file or directory
+1
+chmod: missing operand
+1
+chmod: missing operand after ‘644’
+1
+
+%% program
+{ system($0) }
+%% input
+touch -d '2020-01-02 03:04:05' a; date -r a '+%Y-%m-%d %H:%M:%S'; touch -t 202103040506.07 b; date -r b '+%F %T'
+touch -r a c; date -r c +%F; touch -c nosuch; ls; touch -d 'nonsense' x; echo $?; ls x
+touch -d '2020-01-02 +1 day' a; date -r a +%F; ls -t; ls -tr; [ b -nt a ] && echo newer; [ a -ot b ]; echo $?
+ls -l --time-style=+%F a b | cut -d' ' -f5-; ls --full-time a | cut -d' ' -f6-
+find . -newer a -name '?' | sort; find . -newermt 2020-06-01 -name '?' | sort
+%% output
+2020-01-02 03:04:05
+2021-03-04 05:06:07
+2020-01-02
+a
+a.awk
+b
+bad.awk
+b.awk
+c
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+touch: invalid date format ‘nonsense’
+1
+ls: cannot access 'x': No such file or directory
+2020-01-03
+a.awk
+bad.awk
+b.awk
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+b
+a
+c
+c
+a
+b
+prog.awk
+prog2.awk
+prog1.awk
+lib.awk
+f3
+f2
+f1
+b.awk
+bad.awk
+a.awk
+newer
+0
+0 2020-01-03 a
+0 2021-03-04 b
+2020-01-03 00:00:00.000000000 +0000 a
+.
+./b
+.
+./b
+
+%% program
+{ system($0) }
+%% input
+mkdir -p d/sub; printf 'x\n' > b; printf 'yy\n' > .h; echo z > d/sub/f; echo 'a b' > 'c d'
+ls; ls -a; ls -A; ls -1 d; ls -d d .; ls -R d; ls nosuch b; echo $?; ls -p; ls -m; ls -F d
+ls -Q; ls -b; ls -S b .h; ls -r; ls -1 -s b | cut -c3-; ls -l b | cut -d' ' -f5; ls -x; ls -C; ls -x -w 6
+ls --sort=size -r; ls -I 'c*'; ls --hide=b; ls -X; ls --group-directories-first; ls --nosuch; echo $?
+%% output
+a.awk
+b
+bad.awk
+b.awk
+c d
+d
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+.
+..
+a.awk
+b
+bad.awk
+b.awk
+c d
+d
+f1
+f2
+f3
+.h
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+a.awk
+b
+bad.awk
+b.awk
+c d
+d
+f1
+f2
+f3
+.h
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+sub
+.
+d
+d:
+sub
+
+d/sub:
+f
+ls: cannot access 'nosuch': No such file or directory
+b
+2
+a.awk
+b
+bad.awk
+b.awk
+c d
+d/
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+a.awk, b, bad.awk, b.awk, c d, d, f1, f2, f3, lib.awk, prog1.awk, prog2.awk,
+prog.awk
+sub/
+"a.awk"
+"b"
+"bad.awk"
+"b.awk"
+"c d"
+"d"
+"f1"
+"f2"
+"f3"
+"lib.awk"
+"prog1.awk"
+"prog2.awk"
+"prog.awk"
+a.awk
+b
+bad.awk
+b.awk
+c\ d
+d
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+.h
+b
+prog.awk
+prog2.awk
+prog1.awk
+lib.awk
+f3
+f2
+f1
+d
+c d
+b.awk
+bad.awk
+b
+a.awk
+b
+2
+a.awk	  b  bad.awk  b.awk  c d  d  f1  f2  f3  lib.awk  prog1.awk  prog2.awk
+prog.awk
+a.awk  bad.awk	c d  f1  f3	  prog1.awk  prog.awk
+b      b.awk	d    f2  lib.awk  prog2.awk
+a.awk
+b
+bad.awk
+b.awk
+c d
+d
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+b
+c d
+f2
+prog2.awk
+b.awk
+lib.awk
+f3
+bad.awk
+a.awk
+prog.awk
+d
+f1
+prog1.awk
+a.awk
+b
+bad.awk
+b.awk
+d
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+a.awk
+bad.awk
+b.awk
+c d
+d
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+b
+c d
+d
+f1
+f2
+f3
+a.awk
+bad.awk
+b.awk
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+d
+a.awk
+b
+bad.awk
+b.awk
+c d
+f1
+f2
+f3
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+ls: unrecognized option '--nosuch'
+2
+
+%% program
+{ system($0) }
+%% input
+printf 'l1\nl2\nl3\nl4\n' > t
+head -n 2 t; head -n -3 t; tail -n 1 t; tail -n +3 t; head -c 4 t; tail -c 3 t; head -2 t; tail -2 t; head -n 1 t t; tail -q -n 1 t t
+head -v -n 1 t; head nosuch; echo $?; head -n x t; echo $?; tail -n +0 t | wc -l; head -c 1K t | wc -c; head -z -n 1 t | wc -l
+seq 20 | head | tail -n 3; seq 20 | tail | head -n 3; seq 3 | head -n 0; seq 3 | tail -n 0; tac t; printf 'a\nb' | tac; echo; rev t
+cat -n t; cat -b t; printf 'a\tb\n\n\nc\n' | cat -A; printf 'a\n\n\n\nb\n' | cat -s; cat -E t - < t; cat nosuch t; echo $?; cat -Z t; echo $?
+wc t; wc -l t t; wc -c < t; wc -w t; printf 'a b\nc' | wc; printf 'long line\nx\n' | wc -L; wc nosuch; echo $?
+nl t; nl -ba -w3 -s: t; printf 'a\n\nb\n' | nl; printf 'a\n\nb\n' | nl -ba -v5 -i5; nl -nrz -w4 t | head -n 1
+%% output
+l1
+l2
+l1
+l4
+l3
+l4
+l1
+ll4
+l1
+l2
+l3
+l4
+==> t <==
+l1
+
+==> t <==
+l1
+l4
+l4
+==> t <==
+l1
+head: cannot open 'nosuch' for reading: No such file or directory
+1
+head: invalid number of lines: ‘x’
+1
+4
+12
+4
+8
+9
+10
+11
+12
+13
+l4
+l3
+l2
+l1
+ba
+
+1l
+2l
+3l
+4l
+     1	l1
+     2	l2
+     3	l3
+     4	l4
+     1	l1
+     2	l2
+     3	l3
+     4	l4
+a^Ib$
+$
+$
+c$
+a
+
+b
+l1$
+l2$
+l3$
+l4$
+l1$
+l2$
+l3$
+l4$
+cat: nosuch: No such file or directory
+l1
+l2
+l3
+l4
+1
+cat: invalid option -- 'Z'
+1
+ 4  4 12 t
+ 4 t
+ 4 t
+ 8 total
+12
+4 t
+      1       3       5
+9
+wc: nosuch: No such file or directory
+1
+     1	l1
+     2	l2
+     3	l3
+     4	l4
+  1:l1
+  2:l2
+  3:l3
+  4:l4
+     1	a
+       
+     2	b
+     5	a
+    10	
+    15	b
+0001	l1
+
+%% program
+{ system($0) }
+%% input
+printf 'a:b:c\nd:e:f\nnone\n' > t
+cut -d: -f2 t; cut -d: -f1,3 t; cut -d: -f2- t; cut -d: -f-2 -s t; cut -c2-4 t; cut -d: -f1,3 --output-delimiter=- t; cut --complement -d: -f2 t; cut -b1 t
+cut -f; echo $?; cut t; echo $?; cut -d ab -f1 t; echo $?; cut -f0 t; echo $?; cut -c3-2 t; echo $?
+paste t t; paste -d, t t t; paste -s t; paste -s -d'+-' t; seq 6 | paste - - -; seq 4 | paste -d' \n' - -
+printf '1 a\n2 b\n3 c\n' > x; printf '1 A\n3 C\n4 D\n' > y; join x y; join -a1 x y; join -v2 x y; join -o 1.2,2.2 x y; join -a1 -a2 -e- -o0,1.2,2.2 x y; join -t: t t
+comm x y; comm -12 x x; comm -3 x y; comm -23 x y; printf 'b\na\n' | comm - x > /dev/null; echo $?
+uniq t; printf 'a\na\nb\na\n' > u; uniq u; uniq -c u; uniq -d u; uniq -u u; uniq -D u; printf 'A\na\n' | uniq -i; printf '1 a\n2 a\n' | uniq -f1; printf 'xa\nya\n' | uniq -s1; printf 'ab\nac\n' | uniq -w1; uniq --group u
+%% output
+b
+e
+none
+a:c
+d:f
+none
+b:c
+e:f
+none
+a:b
+d:e
+:b:
+:e:
+one
+a-c
+d-f
+none
+a:c
+d:f
+none
+a
+d
+n
+cut: option requires an argument -- 'f'
+1
+cut: you must specify a list of bytes, characters, or fields
+1
+cut: the delimiter must be a single character
+1
+cut: fields are numbered from 1
+1
+cut: invalid decreasing range
+1
+a:b:c	a:b:c
+d:e:f	d:e:f
+none	none
+a:b:c,a:b:c,a:b:c
+d:e:f,d:e:f,d:e:f
+none,none,none
+a:b:c	d:e:f	none
+a:b:c+d:e:f-none
+1	2	3
+4	5	6
+1 2
+3 4
+1 a A
+3 c C
+1 a A
+2 b
+3 c C
+4 D
+a A
+c C
+1 a A
+2 b -
+3 c C
+4 - D
+a:b:c:b:c
+d:e:f:e:f
+none
+1 a
+	1 A
+2 b
+3 c
+	3 C
+	4 D
+1 a
+2 b
+3 c
+1 a
+	1 A
+2 b
+3 c
+	3 C
+	4 D
+1 a
+2 b
+3 c
+comm: file 1 is not in sorted order
+comm: input is not in sorted order
+1
+a:b:c
+d:e:f
+none
+a
+b
+a
+      2 a
+      1 b
+      1 a
+a
+b
+a
+a
+a
+A
+1 a
+xa
+ab
+a
+a
+
+b
+
+a
+
+%% program
+{ system($0) }
+%% input
+printf 'b 2\na 10\nc 1\nA 3\n' > s
+sort s; LC_ALL=C sort s; sort -r s; sort -k2 s; sort -k2n s; sort -k2,2nr s; sort -f s; sort -u s s; sort -n -k2 -r s | head -n 1
+sort -c s; echo $?; sort s | sort -c; echo $?; sort -C s; echo $?; sort -o s s; cat s; sort -t' ' -k2,2 -s s; sort nosuch; echo $?; sort -k 0 s; echo $?
+printf '1K\n2M\n3\n' | sort -h; printf 'v1.10\nv1.9\n' | sort -V; printf 'FEB\nJAN\n' | sort -M; printf '1e2\n5\n' | sort -g; printf ' b\na\n' | sort -b; printf 'b\0a\0' | sort -z | tr '\0' ' '; echo
+printf 'a-b\nab\na c\n' | sort -d; printf 'x\ny\nx\n' | sort | uniq -c | sort -rn; printf 'B\nb\nA\na\n' | sort; printf 'é\ne\nf\nz\nE\n' | sort
+%% output
+a 10
+A 3
+b 2
+c 1
+A 3
+a 10
+b 2
+c 1
+c 1
+b 2
+A 3
+a 10
+c 1
+a 10
+b 2
+A 3
+c 1
+b 2
+A 3
+a 10
+a 10
+A 3
+b 2
+c 1
+a 10
+A 3
+b 2
+c 1
+a 10
+A 3
+b 2
+c 1
+a 10
+sort: s:2: disorder: a 10
+1
+0
+1
+a 10
+A 3
+b 2
+c 1
+c 1
+a 10
+b 2
+A 3
+sort: cannot read: nosuch: No such file or directory
+2
+sort: field number is zero: invalid field specification ‘0’
+2
+3
+1K
+2M
+v1.9
+v1.10
+JAN
+FEB
+5
+1e2
+a
+ b
+a b 
+a-b
+ab
+a c
+      2 x
+      1 y
+a
+A
+b
+B
+e
+E
+é
+f
+z
+
+%% program
+{ system($0) }
+%% input
+echo hello | tr a-y b-z; echo hello | tr -d l; echo aabbcc | tr -s ab; echo hello | tr '[:lower:]' '[:upper:]'; echo hello | tr -c 'el\n' x; echo a1b2 | tr -cd '0-9\n'; echo abc | tr a-c x
+echo 'a b' | tr ' ' '\n'; echo abc | tr a; echo $?; echo abc | tr c-a x; echo $?; echo aabb | tr -ds a b; echo hello | tr '[a-z]' '[A-Z]'; echo xy | tr xy 'a[b*]'; echo 'a\b' | tr '\\' /
+printf 'a\tb\n' | expand; printf 'a\tb\n' | expand -t4; printf 'aaa bbb ccc\n' | fold -w 5; printf 'aaa bbb ccc\n' | fold -s -w 5; echo abcdef | fold -w 4 -b
+printf 'AB\n' | od -c; printf 'AB\n' | od -An -tx1; printf 'AB' | od -An -tu1; printf '\001\002' | od; printf 'ABCDEFGHIJKLMNOPQ' | od -A x -t x1z -v; printf 'AB' | od -An -tx2 --endian=big
+seq 3; seq 2 4; seq 1 2 5; seq 3 -1 1; seq -s, 3; seq -w 8 10; seq 0.5 0.5 1.5; seq -f 'n%g' 2; seq 1 0; seq x; echo $?; seq; echo $?
+echo abc | cksum; printf '' | cksum; echo abc > f; cksum f; echo $?; yes | head -n 2; yes a b | head -n 1; basename /a/b.c .c; basename -a /x/y z; basename /; dirname /a/b c /; dirname a/
+%% output "ifmmp\nheo\nabcc\nHELLO\nxellx\n12\nxxx\na\nb\ntr: missing operand after ‘a’\nTwo strings must be given when translating.\n1\ntr: range-endpoints of 'c-a' are in reverse collating sequence order\n1\nb\nHELLO\nab\na\b\na       b\na   b\naaa b\nbb cc\nc\naaa \nbbb \nccc\nabcd\nef\n0000000   A   B  \\n\n0000003\n 41 42 0a\n  65  66\n0000000 001001\n0000002\n000000 41 42 43 44 45 46 47 48 49 4a 4b 4c 4d 4e 4f 50  >ABCDEFGHIJKLMNOP<\n000010 51                                               >Q<\n000011\n 4142\n1\n2\n3\n2\n3\n4\n1\n3\n5\n3\n2\n1\n1,2,3\n08\n09\n10\n0.5\n1.0\n1.5\nn1\nn2\nseq: invalid floating point argument: ‘x’\n1\nseq: missing operand\n1\n1112837078 4\n4294967295 0\n1112837078 4 f\n0\ny\ny\na b\nb\ny\nz\n/\n/a\n.\n/\n.\n"
+
+%% program
+{ system($0) }
+%% input
+printf 'one\ntwo\nthree\nTwo\n' > t; mkdir d; echo two > d/f; echo none > d/g
+grep two t; grep -n two t; grep -i two t; grep -v two t; grep -c two t; grep -l two t d/f d/g; grep -L two t d/f d/g; grep -o 't.' t; grep -w tw t; echo $?; grep -x two t; grep -q two t; echo $?
+grep two t d/f; grep -h two t d/f; grep -H two t; grep -r two . | sort; grep -r --include='*f' two .; grep -E 't(w|h)' t; grep 't\(w\|h\)' t; grep -F 't.' t; echo $?; grep -e one -e three t; grep -m1 t t
+grep -A1 one t; grep -B1 three t; grep -C1 -n two t; grep -b two t; grep two nosuch; echo $?; grep -s two nosuch; echo $?; grep '[' t; echo $?; grep -Z -l two t | tr '\0' '!'; echo
+echo two > p; grep -f p t; grep -f p -c d/f; echo 'a_b a' | grep -ow a; echo foobar | grep -o 'o*'; echo aXbX | grep -oi x; echo abab | grep '\(ab\)\1'; echo ab12 | grep -oP '\d+'; echo a.c abc | grep -oF a.c; egrep 'e|w' t; fgrep w t
+echo x | grep --nosuch x; echo $?; echo x | grep -k x; echo $?; echo x | grep -y X; echo x | grep --count x; echo x | grep --coun x; grep -c '' t; printf 'a\0b\n' | grep a; printf 'a\0b\n' | grep -a a | tr '\0' 0
+%% output
+two
+2:two
+two
+Two
+one
+three
+Two
+1
+t
+d/f
+d/g
+tw
+th
+1
+two
+0
+t:two
+d/f:two
+two
+two
+t:two
+./d/f:two
+./t:two
+./d/f:two
+two
+three
+two
+three
+1
+one
+three
+two
+one
+two
+two
+three
+1-one
+2:two
+3-three
+4:two
+grep: nosuch: No such file or directory
+2
+2
+grep: Invalid regular expression
+2
+t!
+two
+1
+a
+oo
+X
+X
+abab
+12
+a.c
+one
+two
+three
+Two
+two
+Two
+grep: unrecognized option '--nosuch'
+2
+grep: invalid option -- 'k'
+2
+x
+1
+1
+4
+grep: (standard input): binary file matches
+a0b
+
+%% program
+{ system($0) }
+%% input
+printf 'l1\nl2\nl3\n' > t
+sed 2d t; sed -n 2p t; sed 's/l/L/' t; sed 's/\(l\)\(.\)/\2\1/' t; sed -E 's/(l)(.)/\2\1/' t; sed '$d' t; sed '1,2d' t; sed '/l2/d' t; sed '/l2/!d' t; sed '/l1/,/l2/d' t; sed '1!G;h;$!d' t; sed = t | sed 'N;s/\n/ /'
+sed 's/l/&&/2' t; echo aaa | sed 's/a/b/2g'; echo aaa | sed 's/a*/x/g'; echo hello | sed 's/l*/x/g'; echo hello | sed 'y/el/ip/'; echo 'a b' | sed 's/\w\+/<&>/g'; echo abc | sed 's/b/\n/'; echo Hello | sed 's/.*/\U&/;s/L/\l&/g'
+sed '1i\before' t; sed '2a after' t; sed '2c changed' t; sed 2q t; sed 'n;d' t; sed '$!N;s/\n/+/' t; sed -n '$=' t; sed 'N;P;D' t; sed ':a;N;$!ba;s/\n/,/g' t; sed -n '/l2/{p;p}' t; sed '1~2d' t; sed '2,+1d' t; sed '0,/l/d' t
+sed -i 's/l/M/' t; cat t; sed -i.bak 1d t; cat t; cat t.bak; sed -n l t; printf 'a\tb\\\n' | sed -n l; sed 's/M/x/w out' t; cat out; sed '1r out' t; echo 's/M/y/' > s; sed -f s t; sed -e 1d -e 's/M/z/' t; sed -s -n '$p' t t; sed -z 's/\n/,/g' t; echo
+sed 's/a' t; echo $?; sed k t; echo $?; sed p nosuch; echo $?; sed 's/\(a/b/' t; echo $?; sed '{p' t; echo $?; sed 'b x' t; echo $?; sed --sandbox 'w x' t; echo $?; sed 5q\ 3 t; echo $?; sed 'q3' t; echo $?; sed 's/M/\3/' t; echo $?
+%% output
+l1
+l3
+l2
+L1
+L2
+L3
+1l
+2l
+3l
+1l
+2l
+3l
+l1
+l2
+l3
+l1
+l3
+l2
+l3
+l3
+l2
+l1
+1 l1
+2 l2
+3 l3
+l1
+l2
+l3
+abb
+x
+xhxexox
+hippo
+<a> <b>
+a
+c
+HEllO
+before
+l1
+l2
+l3
+l1
+l2
+after
+l3
+l1
+changed
+l3
+l1
+l2
+l1
+l3
+l1+l2
+l3
+3
+l1
+l2
+l3
+l1,l2,l3
+l2
+l2
+l2
+l1
+l2
+l3
+M1
+M2
+M3
+M2
+M3
+M1
+M2
+M3
+M2$
+M3$
+a\tb\\$
+x2
+x3
+x2
+x3
+M2
+x2
+x3
+M3
+y2
+y3
+z3
+M3
+M3
+M2,M3,
+sed: -e expression #1, char 3: unterminated `s' command
+1
+sed: -e expression #1, char 1: unknown command: `k'
+1
+sed: can't read nosuch: No such file or directory
+2
+sed: -e expression #1, char 8: Unmatched ( or \(
+1
+sed: -e expression #1, char 0: unmatched `{'
+1
+sed: can't find label for jump to `x'
+4
+sed: -e expression #1, char 1: e/r/w commands disabled in sandbox mode
+1
+M2
+M3
+0
+M2
+3
+sed: -e expression #1, char 7: invalid reference \3 on `s' command's RHS
+1
+
+%% program
+{ system($0) }
+%% input
+mkdir -p d/sub d/none; echo one > d/a; echo two > d/sub/b; ln -s a d/l; touch d/empty; touch -d 2020-01-01 d/a
+find d | sort; find d -type f | sort; find d -type d | sort; find d -name '[ab]' | sort; find d -type l; find d -maxdepth 1 | sort; find d -mindepth 2; find d -empty | sort; find d -name a -o -name b | sort; find d ! -type d | sort; find d -path '*sub*' | sort
+find d -name a -exec cat {} \;; find d -type f -name '?' -exec echo + {} + | wc -l; find d -name a -printf '%p %f %h %s %y %d\n'; find d -name sub -prune -o -type f -print | sort; find d -size -1; find d -size +0c -type f | sort; find d -iname 'A'; find d -regex '.*/[ab]' | sort
+find d -mtime +300; find d -not -newer d/a -type f; find nosuch; echo $?; find d -nosuch; echo $?; find d -name; echo $?; find d \( -name a; echo $?; find d -type f -print0 | tr '\0' '\n' | sort; find d -name b -delete; find d | sort; find d -name none -exec false \; ; echo $?; find d -quit
+%% output
+d
+d/a
+d/empty
+d/l
+d/none
+d/sub
+d/sub/b
+d/a
+d/empty
+d/sub/b
+d
+d/none
+d/sub
+d/a
+d/sub/b
+d/l
+d
+d/a
+d/empty
+d/l
+d/none
+d/sub
+d/sub/b
+d/empty
+d/none
+d/a
+d/sub/b
+d/a
+d/empty
+d/l
+d/sub/b
+d/sub
+d/sub/b
+one
+1
+d/a a d 4 f 1
+d/a
+d/empty
+d/empty
+d/a
+d/sub/b
+d/a
+d/a
+d/sub/b
+d/a
+d/a
+find: ‘nosuch’: No such file or directory
+1
+find: unknown predicate `-nosuch'
+1
+find: missing argument to `-name'
+1
+find: invalid expression; I was expecting to find a ')' somewhere but did not see one.
+1
+d/a
+d/empty
+d/sub/b
+d
+d/a
+d/empty
+d/l
+d/none
+d/sub
+0
+
+%% program
+{ system($0) }
+%% input
+echo a b c | xargs; echo a b c | xargs -n 2; printf 'a b\nc\n' | xargs -I{} echo '<{}>'; printf 'a b\nc\n' | xargs -L 1 echo; echo "'a b' c\\ d \"e f\"" | xargs -n1; printf 'a\0b c\0' | xargs -0 -n1; echo a b | xargs -t echo x; printf '' | xargs echo none; printf '' | xargs -r echo none
+echo a b c d | xargs -s 12 echo; echo a b c d e f | xargs -x -n6 -s 10 echo; echo $?; echo a | xargs false; echo $?; echo a | xargs nosuch; echo $?; echo a | xargs sh -c 'exit 255'; echo $?; echo "a 'b" | xargs 2>/dev/null; echo $?; echo a,b,c | xargs -d, -n1; echo a E b | xargs -E E echo; echo a | xargs -Z; echo $?
+%% output
+a b c
+a b
+c
+<a b>
+<c>
+a b
+c
+a b
+c d
+e f
+a
+b c
+echo x a b
+x a b
+none
+a b c
+d
+xargs: argument list too long
+1
+123
+xargs: nosuch: No such file or directory
+127
+xargs: sh: exited with status 255; aborting
+124
+a
+1
+a
+b
+c
+
+a
+xargs: invalid option -- 'Z'
+1
+
+%% program
+{ system($0) }
+%% input
+printf 'a\nb\nc\n' > x; printf 'a\nB\nc\nd\n' > y; cp x z; mkdir d e; echo 1 > d/f; echo 2 > e/f; echo 3 > d/only
+diff x y; echo $?; diff x z; echo $?; diff -q x y; diff -s x z; diff -u x y | tail -n +3; diff -U0 x y | tail -n +3; diff -i x y; diff -r d e; echo $?; diff x nosuch; echo $?; diff x d; echo $?
+cmp x z; echo $?; cmp x y; echo $?; cmp -s x y; echo $?; cmp -l x y 2>/dev/null; cmp -n 2 x y; echo $?; cmp x nosuch; echo $?; printf 'a\nb\n' | cmp x; echo $?
+printf 'a  b\n' > s; printf 'a b\n' > t; diff -b s t; echo $?; diff -w s t; echo $?; diff s t; printf 'a\n\n' > u; printf 'a\n' > v; diff -B u v; echo $?; printf 'no end' > w; diff v w
+%% output
+2c2
+< b
+---
+> B
+3a4
+> d
+1
+0
+Files x and y differ
+Files x and z are identical
+@@ -1,3 +1,4 @@
+ a
+-b
++B
+ c
++d
+@@ -2 +2 @@
+-b
++B
+@@ -3,0 +4 @@
++d
+3a4
+> d
+diff -r d/f e/f
+1c1
+< 1
+---
+> 2
+Only in d: only
+1
+diff: nosuch: No such file or directory
+2
+diff: d/x: No such file or directory
+2
+0
+x y differ: byte 3, line 2
+1
+1
+3 142 102
+0
+cmp: nosuch: No such file or directory
+2
+cmp: EOF on ‘-’ after byte 4, line 2
+1
+0
+0
+1c1
+< a  b
+---
+> a b
+0
+1c1
+< a
+---
+> no end
+\ No newline at end of file
+
+%% program
+{ system($0) }
+%% input
+expr 1 + 2; expr 7 / 2; expr 7 % 2; expr 2 \* 3; expr 5 - 7; expr 1 '<' 2; expr a = b; echo $?; expr length abc; expr substr abcdef 2 3; expr index abc c; expr abc : 'a\(.\)'; expr abc : 'a.'; expr abc : x; echo $?; expr '' '|' 3; expr 0 '&' 3; expr 1 +; echo $?; expr 1 / 0; echo $?; expr a + 1; echo $?; expr \( 1 + 2 \) \* 3
+test 1 -lt 2; echo $?; test a = b; echo $?; [ -z '' ]; echo $?; [ -n '' ]; echo $?; [ 1 -eq 1 -a 2 -eq 3 ]; echo $?; [ ! a ]; echo $?; [ a; echo $?; [ x -eq 1 ]; echo $?; test; echo $?; [ -d . ] && [ ! -f . ] && echo folder; [ abc \< abd ]; echo $?
+printf '%s-%s\n' a b c; printf '%d %x %o %c %5.2f|%-5s|\n' 10 255 8 xyz 3.14159 ab; printf '%b' 'a\tb\n'; printf 'a\\n\n'; printf '%d\n' x; echo $?; printf '%s\n'; printf '%5s|%05d\n' a 42; printf '%%\n'; printf; echo $?; printf '%d\n' "'A"; printf '%q\n' 'a b'; echo $?
+echo -n a; echo b; echo 'a\tb'; echo -e x; echo a\\b; true; echo $?; false; echo $?; pwd | grep -c /; env -i A=1 env; env -u HOME sh -c 'echo ${HOME-none}'; A=1 env | grep '^A='; printenv HOME; printenv NOSUCH; echo $?; env -i sh -c 'echo $A$B' ; env nosuch; echo $?; uname -Z; echo $?; id -Q; echo $?
+%% output "3\n3\n1\n6\n-2\n1\n0\n1\n3\nbcd\n3\nb\n2\n0\n1\n3\n0\nexpr: syntax error: missing argument after ‘+’\n2\nexpr: division by zero\n2\nexpr: non-integer argument\n2\n9\n0\n1\n0\n1\n1\n1\nsh: 1: [: missing ]\n2\nsh: 1: [: Illegal number: x\n2\n1\nfolder\n0\na-b\nc-\n10 ff 10 x  3.14|ab   |\na\tb\na\\n\nsh: 1: printf: x: expected numeric value\n0\n1\n\n    a|00042\n%\nsh: 1: printf: usage: printf format [arg ...]\n2\n65\nsh: 1: printf: %q: invalid directive\n2\nab\na\tb\n-e x\na\b\n0\n1\n1\nA=1\nnone\nA=1\n/home/user\n1\n\nenv: ‘nosuch’: No such file or directory\n127\nuname: invalid option -- 'Z'\n1\nid: invalid option -- 'Q'\n1\n"
+
+%% program
+{ system($0) }
+%% input
+date -d '2020-02-28 +2 days' +%F; date -d @0; date -u -d @0 '+%Y-%m-%dT%H:%M:%SZ'; date -d '2020-01-02 03:04:05' '+%A %B %e %j %U %y %p %I'; date -d @0 +%s.%N; date -d nonsense; echo $?; date -I -d @86400; date -R -d @0; date --rfc-3339=seconds -d @0
+date -d 'next monday 2020-06-03' +%F; date -d '2020-06-03 12:00 EST' '+%F %T'; date -d 'TZ="Asia/Tokyo" 2020-01-01 09:00' '+%F %T'; TZ=America/New_York date -d @1593600000 '+%F %T %Z %z'; date -d 'Jan 5, 2021 3pm' '+%F %T'; date -d '2021-W01-1' +%F; echo $?; date -d '1 month ago 2020-03-31' +%F; date -Z; echo $?; date +%F -d yesterday | wc -c
+printf '2020-01-01\n@60\n' > dates; date -f dates '+%F %T'; date -d '12/25/2020' +%a; date -d 20200102 +%F; date -d '2020-01-02T03:04:05+01:00' '+%F %T'; date -d '10:30 2020-01-01' '+%H-%M'; date -d '2020-01-01 noon' +%H; date -d 'last friday 2020-06-03' +%F; date -d '3 weeks ago 2020-06-22' +%F; date '+%%%n%t|' -d @0
+%% output
+2020-03-01
+Thu Jan  1 12:00:00 AM UTC 1970
+1970-01-01T00:00:00Z
+Thursday January  2 002 00 20 AM 03
+0.000000000
+date: invalid date ‘nonsense’
+1
+1970-01-02
+Thu, 01 Jan 1970 00:00:00 +0000
+1970-01-01 00:00:00+00:00
+2020-06-03
+2020-06-03 17:00:00
+2020-01-01 00:00:00
+2020-07-01 06:40:00 EDT -0400
+2021-01-05 15:00:00
+date: invalid date ‘2021-W01-1’
+1
+2020-03-02
+date: invalid option -- 'Z'
+1
+11
+2020-01-01 00:00:00
+1970-01-01 00:01:00
+Fri
+2020-01-02
+2020-01-02 02:04:05
+10-30
+date: invalid date ‘2020-01-01 noon’
+2020-06-03
+2020-06-01
+%
+	|
+
+%% program
+{ system($0) }
+%% input
+f() { for i in "$@"; do echo "<$i>"; done; }; f; f a 'b c'; set -- 1 2 3; f "$@"; shift; echo $# $1; set --; for i in "$@"; do echo never; done; echo "$#"; f ""$@; f " $@"
+f() { local x=2; echo $x; }; x=1; f; echo $x; f() { return 3; }; f; echo $?; f() { echo $1; }; f a b; g() { echo $#; }; g "$x" ""
+while getopts ab:c o -a -b val -c rest; do echo "$o ${OPTARG-}"; done; echo $OPTIND; getopts a o -z; echo $? $o; OPTIND=1; getopts :a: o -a; echo $o $OPTARG
+trap 'echo bye' EXIT; echo hi; (exit 3); echo $?
+trap 'echo caught' TERM; kill -TERM $$; echo after; trap - TERM; trap
+set -e; false; echo never
+set -e; if false; then :; fi; false || echo fine; echo still
+set -u; echo ${a-unset}; echo $a; echo never
+set -C; echo a > f; echo b > f; echo $?; echo c >| f; cat f
+set -x; echo a; x=1; echo "b c" $x
+set -f; echo *; set +f; set -- a 'b c'; echo "$*"; IFS=,; echo "$*"; set -o | grep errexit | tr -s ' \t' ' '
+%% output
+<a>
+<b c>
+<1>
+<2>
+<3>
+2 2
+0
+<>
+< >
+2
+1
+3
+a
+2
+a 
+b val
+c 
+5
+Illegal option -z
+0 ?
+: a
+hi
+3
+bye
+caught
+after
+fine
+still
+unset
+sh: 1: a: parameter not set
+sh: 1: cannot create f: File exists
+2
+c
++ echo a
+a
++ x=1
++ echo b c 1
+b c 1
+*
+a b c
+a,b c
+errexit off
+
+%% program
+{ system($0) }
+%% input
+sleep 0.2 & echo $?; wait; echo done; { sleep 0.1; echo late; } & echo early; wait; false & wait $!; echo $?; (exit 4) & wait $!; echo $?; sleep 5 & kill $!; wait $!; echo $?
+echo 'echo "in $0 $# $1"' > s; sh s a b; . ./s; ./s; echo $?; chmod +x s; ./s x; sh -c 'echo $0 $1' n 1; echo 'echo piped' | sh; sh nosuch; echo $?; sh -c 'exit 7'; echo $?; . ./nosuch; echo $?
+printf 'x=5\ncat <<EOT\nx $x $((1+1)) $(echo sub)\nEOT\ncat <<"E" - <<E2\n$x\nE\n$x\nE2\ncat <<-E3\n\ttab $x\n\tE3\n' | sh
+exec 3> f; echo to3 >&3; exec 3>&-; cat f; echo err >&2 2>/dev/null; { echo out; echo err >&2; } > o 2>&1; cat o; echo x > nosuch/f; echo $?; cat < nosuch; echo $?; echo a 2>/dev/null >&-; echo $?; echo a 1>&9; echo $?
+x=abc; echo ${x#a} ${x%c} ${#x} ${y:-d} ${y:=e} $y ${x:+f}; x=a/b/c; echo ${x##*/} ${x%/*} ${x%%/*}; echo ${z?gone}; echo never
+x='a  b'; echo $x "$x"; IFS=:; x=1:2; set -- $x; echo $1 $2; unset IFS; echo $((7/2)) $((7%2)) $((1<2)) $((3>2?5:6)) $((010)) $((0x10)); y=3; echo $((y*2)) $((y+=1)) $y; echo $((1/0)); echo never
+printf 'a b c\nd\n' > t; while read x y; do echo "$y-$x"; done < t; read -r x < t; echo "$x"; printf 'a\\b\n' | { read x; echo "$x"; }; printf 'a\\b\n' | { read -r x; echo "$x"; }; printf 'IFS=: read a b c <<E\n1:2:3:4\nE\necho $a-$b-$c\n' | sh
+case abc in a?c) echo one;; *) echo two;; esac; case x in [!x]) echo no;; x|y) echo yes;; esac; i=0; until [ $i -ge 2 ]; do i=$((i+1)); [ $i = 1 ] && continue; echo $i; done; for i in 1 2 3; do [ $i = 2 ] && break; echo $i; done; if false; then :; elif true; then echo elif; fi
+type cd | head -n 1; type nosuch; echo $?; command -v echo; command -v nosuch; echo $?; command echo x; readonly r=1; r=2; echo never
+echo a | tee f g; cat f g; echo b | tee -a f > /dev/null; cat f; echo a | tee nosuch/f; echo $?; false | true; echo $?; ! true; echo $?; true && false || echo or; echo "$(echo a; echo b)"; echo `echo back`; echo {a,b}; echo ~ | wc -l; echo 'single '"double"\ esc; # comment
+%% output "0\ndone\nearly\nlate\n1\n4\nTerminated\n143\nin s 2 a\nin sh 0 \nsh: 1: ./s: Permission denied\n126\nin ./s 1 x\nn 1\npiped\nsh: 0: cannot open nosuch: No such file\n2\n7\nsh: 1: .: cannot open ./nosuch: No such file\nx 5 2 sub\n5\ntab 5\nto3\nerr\nout\nerr\nsh: 1: cannot create nosuch/f: Directory nonexistent\n2\nsh: 1: cannot open nosuch: No such file\n2\n1\nsh: 1: 9: Bad file descriptor\n2\nbc ab 3 d e e f\nc a/b a\nsh: 1: z: gone\na b a  b\n1 2\n3 1 1 5 8 16\n6 4 4\nsh: 1: arithmetic expression: division by zero: \"1/0\"\nb c-a\n-d\na b c\nab\na\b\n1-2-3:4\none\nyes\n2\n1\nelif\ncd is a shell builtin\nnosuch: not found\n127\necho\n127\nx\nsh: 1: r: is read only\na\na\na\na\nb\ntee: nosuch/f: No such file or directory\na\n1\n0\n1\nor\na\nb\nback\n{a,b}\n1\nsingle double esc\n"
+
+%% program
+{ system($0) }
+%% input
+echo a > 'file 1'; echo b > file2; echo *; echo file?; echo [a-z]*2; echo nomatch*; echo 'file*'; for f in *; do echo "$f"; done; ls 'file 1'; cat file*; rm file\ 1; ls; mkdir .x x; echo .* | tr ' ' '\n' | grep x; cd x; pwd | sed 's,.*/,,'; cd ..; cd nosuch; echo $?; cd - > /dev/null; echo $?
+realpath -m /a/../b/./c; realpath nosuch | sed 's,.*/,,'; realpath nosuch/x; echo $?; mkdir -p p/q r; realpath --relative-to=p/q r p p/q/r; echo $?; realpath --relative-to=nosuch/x r; echo $?; readlink -e nosuch; echo $?; (cd /; pwd; echo $PWD); mktemp -u abcXXX | wc -c; mktemp ab; echo $?; mktemp -d dXXXX | wc -c; hash nosuch; echo $?
+%% output
+a.awk b.awk bad.awk f1 f2 f3 file 1 file2 lib.awk prog.awk prog1.awk prog2.awk
+file2
+f2 file2
+nomatch*
+file*
+a.awk
+b.awk
+bad.awk
+f1
+f2
+f3
+file 1
+file2
+lib.awk
+prog.awk
+prog1.awk
+prog2.awk
+file 1
+a
+b
+a.awk
+bad.awk
+b.awk
+f1
+f2
+f3
+file2
+lib.awk
+prog1.awk
+prog2.awk
+prog.awk
+.x
+x
+sh: 1: cd: can't cd to nosuch
+2
+0
+/b/c
+nosuch
+realpath: nosuch/x: No such file or directory
+1
+../../r
+..
+r
+0
+realpath: nosuch/x: No such file or directory
+1
+1
+/
+/
+7
+mktemp: too few X's in template ‘ab’
+1
+6
+sh: 1: hash: nosuch: not found
+1
+
+%% program
+{ system($0) }
+%% input
+mkdir locked; echo x > locked/x; chmod 000 locked; cat locked/x; echo $?; ls locked/x; echo $?; test -e locked/x; echo $?; cp locked/x y; echo $?; grep a locked/x; echo $?; head locked/x; sort locked/x; wc locked/x; find locked/x; echo hi > locked/x; echo $?; cd locked; echo $?; diff locked/x a; cmp locked/x a; readlink locked/x; echo $?; chmod 755 locked
+%% output
+cat: locked/x: Permission denied
+1
+ls: cannot access 'locked/x': Permission denied
+2
+1
+cp: cannot stat 'locked/x': Permission denied
+1
+grep: locked/x: Permission denied
+2
+head: cannot open 'locked/x' for reading: Permission denied
+sort: cannot read: locked/x: Permission denied
+wc: locked/x: Permission denied
+find: ‘locked/x’: Permission denied
+sh: 1: cannot create locked/x: Permission denied
+2
+sh: 1: cd: can't cd to locked
+2
+diff: locked/x: Permission denied
+diff: a: No such file or directory
+cmp: locked/x: Permission denied
+1
+

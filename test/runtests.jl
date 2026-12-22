@@ -14,4 +14,5 @@ using Awkaline
     @testset "function" begin include("function.jl") end
     @testset "macro" begin include("macro.jl") end
     @testset "hooks" begin include("hooks.jl") end
+    include("manual.jl")
 end

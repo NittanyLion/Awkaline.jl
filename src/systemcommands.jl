@@ -144,7 +144,7 @@ end
     opts, names = takeoptions(C, "df", "", Dict("data" => 'd', "file-system" => 'f'))
     status = 0
     for name ∈ names
-        ispath(fullpath(C, name)) || (status = complain(C, "error opening '$name': No such file or directory"))
+        ispath(fullpath(C, name)) || (status = complain(C, "error opening '$name': $(absence(fullpath(C, name)))"))
     end
     status
 end
@@ -183,7 +183,7 @@ end
     empty!(sh.funcs)
     if has(opts, 'C')
         dir = fullpath(C, value(opts, 'C'))
-        isdir(dir) || throw(CommandError("cannot change directory to '$(value(opts, 'C'))': $(ispath(dir) ? "Not a directory" : "No such file or directory")"))
+        isdir(dir) || throw(CommandError("cannot change directory to '$(value(opts, 'C'))': $(ispath(dir) ? "Not a directory" : absence(dir))"))
         sh.dir = dir
     end
     name = args[1]
@@ -279,7 +279,7 @@ const DATEOPTIONS = Dict("utc" => 'u', "universal" => 'u', "uct" => 'u', "date" 
         return status
     elseif has(opts, 'r')
         s = stat(fullpath(C, value(opts, 'r')))
-        ispath(s) || throw(CommandError("$(value(opts, 'r')): No such file or directory"))
+        ispath(s) || throw(CommandError("$(value(opts, 'r')): $(absence(fullpath(C, value(opts, 'r'))))"))
         show(parted(mtime(s)))
     else
         show(has(opts, 'd') ? read_(value(opts, 'd')) : now)

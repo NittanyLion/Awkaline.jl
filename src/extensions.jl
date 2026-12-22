@@ -125,7 +125,7 @@ nostart(I, X) = nothing
 "What is known of a file, or `nothing` and the number of the error."
 function filestatus(path::String, follow::Bool)
     st = try
-        follow ? stat(path) : lstat(path)
+        follow ? Base.stat(path) : Base.lstat(path)
     catch e
         e isa InterruptException && rethrow()
         return (nothing, errornumber(e))

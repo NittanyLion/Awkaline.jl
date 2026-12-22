@@ -1,5 +1,6 @@
 module Awkaline
 
+include("paths.jl")
 include("utf8.jl")
 include("regex.jl")
 include("numbers.jl")

@@ -54,9 +54,12 @@ function outcome(c::Case)
     end
 end
 
+# links and permissions are not the same everywhere, and nothing is forbidden to root
+possible(c::Case) = !(Sys.iswindows() && c.program == "{ system(\$0) }") && !(occursin("chmod 000", c.input) && Libc.getuid() == 0)
+
 for file ∈ readdir(joinpath(@__DIR__, "cases"); join = true)
     @testset "$(first(splitext(basename(file))))" begin
-        for c ∈ readcases(file)
+        for c ∈ filter(possible, readcases(file))
             got = outcome(c)
             got == (c.output, c.status) || println("The program\n", c.program, "\nshould give\n", c.output, "and gives\n", got[1])
             @test got == (c.output, c.status)

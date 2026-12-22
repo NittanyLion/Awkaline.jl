@@ -108,12 +108,12 @@ function diffentries(C::Invocation, a::String, b::String, rules::DiffRules, nest
     paths = map(n -> n == "-" ? "" : fullpath(C, n), (a, b))
     there = map((n, p) -> n == "-" || ispath(p), (a, b), paths)
     if any(isdir, paths)
-        all(isdir, paths) || ('N' ∈ rules.flags && nested) || return (complain(C, "$(there[1] ? b : a): No such file or directory"); 2)
+        all(isdir, paths) || ('N' ∈ rules.flags && nested) || return (complain(C, "$(there[1] ? b : a): $(absence(paths[there[1] ? 2 : 1]))"); 2)
         return difffolders(C, a, b, rules, nested)
     end
     status = 0
-    for (n, t) ∈ zip((a, b), there)
-        t || ('N' ∈ rules.flags && any(there)) || (complain(C, "$n: No such file or directory"); status = 2)
+    for (n, t, p) ∈ zip((a, b), there, paths)
+        t || ('N' ∈ rules.flags && any(there)) || (complain(C, "$n: $(absence(p))"); status = 2)
     end
     status == 0 || return status
     texts = map((n, p, t) -> difftext(C, n, p, t), (a, b), paths, there)

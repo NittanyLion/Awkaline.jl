@@ -151,7 +151,7 @@ end
             has(opts, 'v') && putline(C, "rmdir: removing directory, '$dir'")
             path = fullpath(C, dir)
             s = lstat(path)
-            why = !ispath(s) ? "No such file or directory" : !isdir(s) ? "Not a directory" : !isempty(readdir(path)) ? "Directory not empty" : ""
+            why = !ispath(s) ? absence(path) : !isdir(s) ? "Not a directory" : !isempty(readdir(path)) ? "Directory not empty" : ""
             if isempty(why)
                 try
                     rm(path)
@@ -334,7 +334,7 @@ end
         isnan(t) && throw(CommandError("invalid date format ‘$(value(opts, 't'))’"))
     elseif has(opts, 'r')
         s = stat(fullpath(C, value(opts, 'r')))
-        ispath(s) || throw(CommandError("failed to get attributes of '$(value(opts, 'r'))': No such file or directory"))
+        ispath(s) || throw(CommandError("failed to get attributes of '$(value(opts, 'r'))': $(absence(fullpath(C, value(opts, 'r'))))"))
         t = mtime(s)
     end
     if has(opts, 'd')
@@ -404,7 +404,7 @@ modedigits(m::Integer) = string(m & 0o7777; base = 8, pad = 4)
         isempty(rest) && throw(CommandError("missing operand after ‘$(text)’"))
     else
         s = stat(fullpath(C, model))
-        ispath(s) || throw(CommandError("failed to get attributes of '$model': No such file or directory"))
+        ispath(s) || throw(CommandError("failed to get attributes of '$model': $(absence(fullpath(C, model)))"))
         text = "0" * modedigits(filemode(s))
     end
     status = 0
@@ -416,7 +416,7 @@ modedigits(m::Integer) = string(m & 0o7777; base = 8, pad = 4)
             if islink(l) && !named
                 return
             elseif !ispath(now)
-                'f' ∈ options || complain(C, islink(l) ? "cannot operate on dangling symlink '$name'" : "cannot access '$name': No such file or directory")
+                'f' ∈ options || complain(C, islink(l) ? "cannot operate on dangling symlink '$name'" : "cannot access '$name': $(absence(path))")
                 status = 1
                 return
             end
@@ -505,7 +505,7 @@ function copyentry(T::Transfer, from::String, to::String, above::Vector{Tuple{UI
     fail(why) = (complain(C, why); false)
     a, b = fullpath(C, from), fullpath(C, to)
     s = T.follow == :all || (T.follow == :named && isempty(above)) ? stat(a) : lstat(a)
-    ispath(s) || return fail("cannot stat '$from': No such file or directory")
+    ispath(s) || return fail("cannot stat '$from': $(absence(a))")
     isdir(s) && !T.recursive && return fail("-r not specified; omitting directory '$from'")
     l = lstat(b)
     t = islink(s) ? l : stat(b)
@@ -670,7 +670,7 @@ function moveentry(T::Transfer, from::String, to::String)::Bool
     fail(why) = (complain(C, why); false)
     a, b = fullpath(C, from), fullpath(C, to)
     s, t = lstat(a), lstat(b)
-    ispath(s) || return fail("cannot stat '$from': No such file or directory")
+    ispath(s) || return fail("cannot stat '$from': $(absence(a))")
     try
         if ispath(t)
             sameentry(s, t) && return fail("'$from' and '$to' are the same file")
@@ -717,7 +717,7 @@ end
     symbolic = has(opts, 's')
     folder(name) = isdir(fullpath(C, name)) && !(has(opts, 'n') && islink(fullpath(C, name)))
     pairs = if has(opts, 't')
-        folder(value(opts, 't')) || throw(CommandError("target directory '$(value(opts, 't'))': No such file or directory"))
+        folder(value(opts, 't')) || throw(CommandError("target directory '$(value(opts, 't'))': $(ispath(fullpath(C, value(opts, 't'))) ? "Not a directory" : absence(fullpath(C, value(opts, 't'))))"))
         [(n, within(value(opts, 't'), lastpart(n))) for n ∈ names]
     elseif length(names) == 1
         [(names[1], within(".", lastpart(names[1])))]
@@ -739,7 +739,7 @@ end
         what = symbolic ? "symbolic link" : "hard link"
         try
             if !symbolic && !ispath(s)
-                trouble("failed to access '$from': No such file or directory")
+                trouble("failed to access '$from': $(absence(a))")
                 continue
             elseif !symbolic && isdir(s)
                 trouble("$from: hard link not allowed for directory")
@@ -815,22 +815,25 @@ end
                                                      "quiet" => 'q', "silent" => 's', "verbose" => 'v', "zero" => 'z'))
     isempty(names) && throw(CommandError("missing operand"))
     how = lastgiven(opts, "fem")
+    need = how == 'e' ? :all : how == 'm' ? :any : :most
+    from = has(opts, '\1') ? canonical(fullpath(C, value(opts, '\1')), need) : ""
+    from ≡ nothing && throw(CommandError("$(value(opts, '\1')): $(absence(fullpath(C, value(opts, '\1'))))"))
     status = 0
     for name ∈ names
         path = fullpath(C, name)
         text = if real || how ≠ '\0'
-            isempty(name) ? nothing : real && has(opts, 's') ? rstrip(normpath(abspath(path)), '/') : canonical(path, how == 'e' ? :all : how == 'm' ? :any : :most)
+            isempty(name) ? nothing : real && has(opts, 's') ? rstrip(normpath(abspath(path)), '/') : canonical(path, need)
         else
             islink(path) ? readlink(path) : nothing
         end
         if text ≡ nothing
             status = 1
             if real ? !has(opts, 'q') : has(opts, 'v')
-                complain(C, "$name: $(!real && how == '\0' && ispath(path) ? "Invalid argument" : "No such file or directory")")
+                complain(C, "$name: $(!real && how == '\0' && ispath(path) ? "Invalid argument" : absence(path))")
             end
             continue
         end
-        has(opts, '\1') && (text = relpath(String(text), something(canonical(fullpath(C, value(opts, '\1')), :any), "/")))
+        has(opts, '\1') && (text = relpath(String(text), from))
         put(C, isempty(text) ? "/" : text, has(opts, 'z') ? "\0" : has(opts, 'n') && !real && length(names) == 1 ? "" : "\n")
     end
     status
@@ -1040,7 +1043,7 @@ const LISTOPTIONS = Dict("all" => 'a', "almost-all" => 'A', "directory" => 'd', 
         s = info(a, true)
         islink(s) && through && isdir(fullpath(C, a)) && (s = stat(fullpath(C, a)))
         if !ispath(s)
-            complain(C, "cannot access '$a': No such file or directory")
+            complain(C, "cannot access '$a': $(absence(fullpath(C, a)))")
             status = 2
         else
             push!(isdir(s) && !has(opts, 'd') ? dirs : files, (a, s))
@@ -1066,7 +1069,7 @@ const LISTOPTIONS = Dict("all" => 'a', "almost-all" => 'A', "directory" => 'd', 
         for n ∈ names
             s = info(within(dir, n))
             if !ispath(s)
-                complain(C, "cannot access '$(within(dir, n))': No such file or directory")
+                complain(C, "cannot access '$(within(dir, n))': $(absence(fullpath(C, within(dir, n))))")
                 status = max(status, 1)
                 s = lstat(fullpath(C, within(dir, n)))
             end

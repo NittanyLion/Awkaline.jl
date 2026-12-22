@@ -1073,6 +1073,13 @@ function byteorder(env)
     return true
 end
 
+"The accents in the order in which they are sorted: acute, grave, breve, circumflex, caron, ring, diaeresis, ..."
+const ACCENTS = (0x01, 0x00, 0x06, 0x02, 0x0c, 0x0a, 0x08, 0x0b, 0x03, 0x07, 0x27, 0x28, 0x04, 0x09, 0x0f, 0x11, 0x1b)
+function accentrank(c::Char)::UInt8
+    k = findfirst(==((UInt32(c) & 0x7f) % UInt8), ACCENTS)
+    return k ≡ nothing ? 0x20 + (UInt32(c) & 0x7f) % UInt8 : 0x02 + k % UInt8
+end
+
 """
     collationkey(s)
 
@@ -1097,6 +1104,9 @@ function collationkey(s::String)
             c == '$' ? (push!(primary, 0x1f); push!(rest, 0xff)) : push!(rest, UInt8(c) + 0x01)
         elseif !isvalid(c)
             append!(rest, codeunits(string(c)))
+        elseif '\u0300' ≤ c ≤ '\u036f' && !isempty(secondary)       # an accent that belongs to the letter before it
+            secondary[end] == 0x02 && (secondary[end] = accentrank(c))
+            push!(rest, 0xff)
         elseif isletter(c)
             upper = isuppercase(c)
             c = lowercase(c)
@@ -1105,7 +1115,7 @@ function collationkey(s::String)
                 foreach(x -> letter(x, 0xf0, upper), pair)
             else
                 parts = collect(Base.Unicode.normalize(string(c); decompose = true))
-                letter(parts[1], length(parts) > 1 ? 0x03 + (UInt32(parts[2]) & 0x7f) % UInt8 : 0x02, upper)
+                letter(parts[1], length(parts) > 1 ? accentrank(parts[2]) : 0x02, upper)
             end
         else
             append!(rest, codeunits(string(c)))
