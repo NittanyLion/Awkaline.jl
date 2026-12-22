@@ -1,0 +1,138 @@
+# Awkaline.jl
+
+Awk in Julia. After `using Awkaline`, type `@awk` where you would type `awk` in a shell; the rest of the
+line is the same.
+
+```julia
+using Awkaline
+
+@awk '{ print $1 }' file
+@awk -F: '$3 >= 1000 { print $1, $6 }' /etc/passwd
+@awk '{ n[$1]++ } END { for (k in n) print k, n[k] }' *.log | sort > counts
+@awk -v limit=10 -f prog.awk data.txt
+LC_ALL=C @awk '{ print length($0) }' data.txt
+```
+
+The language is that of GNU Awk 5.3.2, so POSIX awk and the extensions of gawk. Everything is written in
+Julia: the interpreter, the regular expressions, and also the small shell and the commands behind
+`system("...")` and pipes. No process is ever started, and there is no `ccall` in the package. It uses two of
+Julia's standard libraries, `Dates` and `Sockets`, and no other packages.
+
+## The command line
+
+What follows `@awk` is read by the rules of a shell: `'...'`, `"..."`, `$'...'` and `\`, file name patterns
+such as `*.txt` and `~`, redirections (`<`, `>`, `>>`, `2>`, `<<<`, `<<EOF`), and `|`, `&&` and `||` between
+commands. The program may take several lines. The command ends at the end of the line, at `;`, at `#`, at a
+closing parenthesis that it did not open, and before `|>`. Assignments in front, as in `TZ=UTC0 @awk ...`, go into
+the environment of the command only.
+
+**Julia's variables.** Outside single quotes `$name` is the Julia variable of that name, and `$(...)` is any
+Julia expression. An array gives one argument per element, and a value is never split at blanks. A name
+that is not a Julia variable is looked up in the environment (`$HOME`); when it is not there either, that
+is an `UndefVarError`.
+
+```julia
+files = ["a.txt", "b.txt"]
+limit = 20
+@awk -v limit=$limit '$2 > limit { print FILENAME, $1 }' $files
+@awk 'END { print NR }' $(joinpath(homedir(), "notes.txt"))
+@awk "{ print \$1, \"$limit\" }" a.txt          # as in a shell, \$ inside double quotes
+```
+
+`$(ls | wc -l)` is not a Julia expression, so there the output of the command is used. `$1`, `$@`, `$#`
+and `$?` are the arguments of the script and the status of the previous `@awk`.
+
+**The value** is an `ExitStatus`. It compares with integers, `success` tells whether it is 0, and the REPL
+does not show it.
+
+```julia
+if success(@awk '/error/ { found = 1 } END { exit !found }' log.txt)
+    println("there are errors")
+end
+status = @awk 'BEGIN { exit 3 }'                # status == 3
+```
+
+**As a function**, for arguments that are at hand as strings, and to get the output as a string:
+
+```julia
+awk("-F:", raw"{ print $1 }", "/etc/passwd")
+names = awk(String, "-F:", raw"{ print $1 }", "/etc/passwd")
+total = awk(String, raw"{ s += $2 } END { print s }"; stdin = IOBuffer("a 1\nb 2\n"))
+```
+
+`stdin`, `stdout`, `stderr`, `dir` and `env` can be given as keywords.
+
+## Where it works
+
+A line such as `@awk '{ print $1 }' file` is not Julia syntax. When the package is loaded, it puts itself in
+front of Julia's parser and turns each command line into a string literal. Julia code that was parsed
+before that moment is out of its reach. So `@awk` works
+
+* at the REPL and in notebooks, from the next input or cell on;
+* in a script that is run with `julia script.jl`, also when the script itself says `using Awkaline`;
+* in every file that is included after the package was loaded.
+
+It does not work
+
+* in the same `-e` argument as `using Awkaline`; use two: `julia -e 'using Awkaline' -e "@awk ..."`;
+* in an included file that itself is the first to load the package, and in the main file of a package:
+  put the lines with `@awk` into a file that is included after `using Awkaline`;
+* on Julia before 1.13, in a script that loads the package other than by `using` or `import` as a
+  statement of its own.
+
+`@awk raw"..."` and ``@awk `...` `` with the command line in the literal, and the function `awk`, are plain
+Julia syntax and work everywhere.
+
+The hooks use parts of Julia that are not in its manual (`Core._setparser!`, `Base.JuliaSyntax`, and
+`Core._setlowerer!` or `Base.package_callbacks` for scripts), so a later version of Julia may ask for changes
+in `src/hooks.jl`.
+
+## Commands
+
+`system`, `print | "command"`, `"command" | getline`, `|&` and the commands after `|` on the line of `@awk` are
+run by a small shell in Julia. It knows quotes, variables, `$(...)`, `$((...))`, redirections, here-documents,
+pipes, `if`, `for`, `while`, `case`, functions and subshells, and these commands:
+
+> `.` `:` `[` `awk` `basename` `bash` `break` `cat` `cd` `chdir` `chmod` `cksum` `clear` `cmp` `comm` `command` `continue` `cp` `cut`
+> `dash` `date` `declare` `diff` `dirname` `echo` `egrep` `env` `eval` `exec` `exit` `expand` `export` `expr` `false` `fgrep` `find` `fold`
+> `gawk` `grep` `hash` `head` `hostname` `id` `join` `kill` `ln` `local` `logname` `ls` `mawk` `mkdir` `mktemp` `mv` `nawk` `nl` `nproc` `od`
+> `paste` `printenv` `printf` `pwd` `read` `readlink` `readonly` `realpath` `return` `rev` `rm` `rmdir` `sed` `seq` `set` `sh` `shift` `sleep`
+> `sort` `source` `stty` `sync` `tac` `tail` `tee` `test` `touch` `tr` `trap` `true` `tty` `type` `typeset` `ulimit` `umask` `uname` `uniq`
+> `unset` `wait` `wc` `which` `whoami` `xargs` `yes`
+
+They have the common options, not all of them. Any other command, and any program on your disk, is "not
+found" and gives status 127, because starting it would take a process.
+
+## What is there
+
+* All of POSIX awk, and `awk`'s options in their short and long forms.
+* From gawk: arrays of arrays, `switch`, `BEGINFILE` and `ENDFILE`, `FPAT`, `FIELDWIDTHS`, `--csv`, `IGNORECASE`, `RT`,
+  regular expressions as record separators, `gensub`, `patsplit`, `asort`, `asorti`, `PROCINFO["sorted_in"]`,
+  `strftime`, `mktime`, the bit functions, `typeof`, `mkbool`, strongly typed regular expressions, indirect function calls,
+  namespaces, `@include`, `@load`, coprocesses, network connections through `/inet`, numbers of any size and precision (`-M`),
+  listings and profiles of programs (`-o`, `-p`), `--lint`, `--posix`, `--traditional`, `--sandbox`, `-d` and `-g`.
+* The libraries that come with gawk, for `@load` and `-l`: `filefuncs`, `fnmatch`, `inplace`, `intdiv`, `ordchr`, `readdir`,
+  `readfile`, `revoutput`, `revtwoway`, `rwarray` and `time`.
+
+## What is missing
+
+* Running other programs, as said above. That includes `fork` from gawk's library of that name.
+* The debugger (`-D`) and libraries written in C.
+* `stat` of the library `filefuncs` has no `"atime"`, which Julia does not tell, and `readdir` gives the entries of
+  a folder in alphabetical order.
+* `strftime` has the names of months and days in English, and in the language of Julia's own process when the
+  environment asks for another one.
+* `--help`, `--version` and `--copyright` show texts of this package.
+
+`for (k in array)` goes through an array in the same order as gawk does. The package was tried on Linux, with Julia 1.10,
+1.12 and 1.13.
+
+## Tests
+
+`Pkg.test()` runs some 590 awk programs and compares what they print with the output of GNU Awk 5.3.2,
+which is stored in `test/cases`. The tests start no process either, and one of them searches the source of the
+package for anything that could.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

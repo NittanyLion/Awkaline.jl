@@ -1,0 +1,134 @@
+# Local time and the variable `TZ`.
+# The output is that of GNU Awk 5.3.2, standard output and error together.
+
+%% program
+BEGIN { print strftime("%Y-%m-%d %H:%M:%S %Z %z", 0), strftime("%a %A %b %B %d %e %j %u %w %U %V %W %G %g %y %C", 1782000000) }
+%% output
+1970-01-01 00:00:00 UTC +0000 Sun Sunday Jun June 21 21 172 7 0 25 25 24 2026 26 26 20
+
+%% program
+BEGIN { t = 1782000000; print strftime("%c|%x|%X|%r|%D|%F|%T|%R|%p|%P|%I|%l|%k|%n|%t|%%|%h|%s|%q|%E", t); print strftime("%Ec|%Ey|%Od", t) }
+%% output
+Sun 21 Jun 2026 12:00:00 AM UTC|06/21/2026|12:00:00 AM|12:00:00 AM|06/21/26|2026-06-21|00:00:00|00:00|AM|am|12|12| 0|
+|	|%|Jun|1782000000|%q|%E
+Sun 21 Jun 2026 12:00:00 AM UTC|26|21
+
+%% program
+BEGIN { print length(strftime("%Y")) }
+%% args --traditional
+%% output
+awk: cmd. line:1: fatal: function `strftime' not defined
+%% status 2
+
+%% program
+BEGIN { t = 1782000000 + 3600 * 5; print strftime("%-d|%_d|%05d|%^a|%#Z|%10Y|%_10H|%-H|%010e|%^B|%#p|%5%|%3j", t) }
+%% output
+21|21|00021|SUN|utc|0000002026|         5|5|0000000021|JUNE|am|    %|172
+
+%% program
+BEGIN { ENVIRON["TZ"] = "EST5EDT4,M3.2.0,M11.1.0"
+	for (t = 1772949600; t <= 1772956800; t += 1800) print strftime("%F %T %Z %z", t)
+	for (t = 1793503800; t <= 1793518200; t += 1800) print strftime("%F %T %Z %z", t) }
+%% output
+2026-03-08 01:00:00 EST -0500
+2026-03-08 01:30:00 EST -0500
+2026-03-08 03:00:00 EDT -0400
+2026-03-08 03:30:00 EDT -0400
+2026-03-08 04:00:00 EDT -0400
+2026-10-31 23:30:00 EDT -0400
+2026-11-01 00:00:00 EDT -0400
+2026-11-01 00:30:00 EDT -0400
+2026-11-01 01:00:00 EDT -0400
+2026-11-01 01:30:00 EDT -0400
+2026-11-01 01:00:00 EST -0500
+2026-11-01 01:30:00 EST -0500
+2026-11-01 02:00:00 EST -0500
+2026-11-01 02:30:00 EST -0500
+
+%% program
+BEGIN { ENVIRON["TZ"] = "ABC5DEF,M3.2.0,M11.1.0"
+	n = split("2026 03 08 01 59 59|2026 03 08 02 30 00|2026 03 08 03 00 00|2026 11 01 00 59 59|2026 11 01 01 30 00|2026 11 01 02 00 00", t, "|")
+	for (d = -1; d <= 1; d++) for (i = 1; i <= n; i++) print t[i], d, mktime(t[i] " " d) }
+%% output
+2026 03 08 01 59 59 -1 1772953199
+2026 03 08 02 30 00 -1 1772955000
+2026 03 08 03 00 00 -1 1772953200
+2026 11 01 00 59 59 -1 1793509199
+2026 11 01 01 30 00 -1 1793511000
+2026 11 01 02 00 00 -1 1793516400
+2026 03 08 01 59 59 0 1772953199
+2026 03 08 02 30 00 0 1772955000
+2026 03 08 03 00 00 0 1772956800
+2026 11 01 00 59 59 0 1793512799
+2026 11 01 01 30 00 0 1793514600
+2026 11 01 02 00 00 0 1793516400
+2026 03 08 01 59 59 1 1772949599
+2026 03 08 02 30 00 1 1772951400
+2026 03 08 03 00 00 1 1772953200
+2026 11 01 00 59 59 1 1793509199
+2026 11 01 01 30 00 1 1793511000
+2026 11 01 02 00 00 1 1793512800
+
+%% program
+BEGIN { ENVIRON["TZ"] = "ABC-10DEF,M10.1.0,M4.1.0/3"; print strftime("%F %T %Z %z", 0), strftime("%F %T %Z %z", 1782000000), strftime("%F %T %Z %z", 1798000000), mktime("2026 10 04 02 30 00"), mktime("2026 04 05 02 30 00") }
+%% output
+1970-01-01 11:00:00 DEF +1100 2026-06-21 10:00:00 ABC +1000 2026-12-23 15:26:40 DEF +1100 1791045000 1775320200
+
+%% program
+BEGIN { n = split("UTC0|<+0330>-3:30|ABC+5|ABC-5:30:15|XYZ25|ABC5DEF,0,365|ABC5DEF,J60,J61|ABC5DEF,59/0,60/24|ABC5DEF,M3.2.0/-1,M11.1.0/26|", z, "|")
+	for (i = 1; i <= n; i++) { ENVIRON["TZ"] = z[i]; print z[i], strftime("%F %T %Z %z", 951782400), strftime("%F %T %Z %z", 1173596400), strftime("%F %T %Z %z", 1782000000) } }
+%% output
+UTC0 2000-02-29 00:00:00 UTC +0000 2007-03-11 07:00:00 UTC +0000 2026-06-21 00:00:00 UTC +0000
+<+0330>-3:30 2000-02-29 03:30:00 +0330 +0330 2007-03-11 10:30:00 +0330 +0330 2026-06-21 03:30:00 +0330 +0330
+ABC+5 2000-02-28 19:00:00 ABC -0500 2007-03-11 02:00:00 ABC -0500 2026-06-20 19:00:00 ABC -0500
+ABC-5:30:15 2000-02-29 05:30:15 ABC +0530 2007-03-11 12:30:15 ABC +0530 2026-06-21 05:30:15 ABC +0530
+XYZ25 2000-02-28 00:00:00 XYZ -2400 2007-03-10 07:00:00 XYZ -2400 2026-06-20 00:00:00 XYZ -2400
+ABC5DEF,0,365 2000-02-28 20:00:00 DEF -0400 2007-03-11 03:00:00 DEF -0400 2026-06-20 20:00:00 DEF -0400
+ABC5DEF,J60,J61 2000-02-28 19:00:00 ABC -0500 2007-03-11 02:00:00 ABC -0500 2026-06-20 19:00:00 ABC -0500
+ABC5DEF,59/0,60/24 2000-02-28 19:00:00 ABC -0500 2007-03-11 02:00:00 ABC -0500 2026-06-20 19:00:00 ABC -0500
+ABC5DEF,M3.2.0/-1,M11.1.0/26 2000-02-28 19:00:00 ABC -0500 2007-03-11 03:00:00 DEF -0400 2026-06-20 20:00:00 DEF -0400
+ 2000-02-29 00:00:00 UTC +0000 2007-03-11 07:00:00 UTC +0000 2026-06-21 00:00:00 UTC +0000
+
+%% program
+BEGIN { ENVIRON["TZ"] = "XYZ-2"; print mktime("1970 01 01 02 00 00"); delete ENVIRON["TZ"]; ENVIRON["TZ"] = "UTC0"; print mktime("1970 01 01 02 00 00"), mktime("1970 01 01 02 00 00", 1) }
+%% output
+0
+7200 7200
+
+%% program
+BEGIN { print mktime("2026 13 01 00 00 00"), mktime("2026 02 30 25 61 61"), mktime("2026 0 0 0 0 0"), mktime("2026 01 01 00 00 -1"), mktime("2026 1 1 0 0"), mktime("nonsense"), mktime(""), mktime("1 2 3 4 5 6"), mktime("-5 1 1 0 0 0"), mktime("2000 02 29 12 00 00.9 1") }
+%% output
+1798761600 1772503321 1764460800 1767225599 -1 -1 -1 -62132730894 -62324985600 951825600
+
+%% program
+BEGIN { print strftime("%F", 1e11), strftime("%F", -1e11), strftime("", 0), strftime("x", 0), strftime("%H", 3600.99), strftime("%H", "7200abc") }
+%% output
+5138-11-16 -1199-02-15  x 01 02
+
+%% program
+BEGIN { x = strftime("%Y", 1e18); print "[" x "]" }
+%% output
+[]
+
+%% program
+BEGIN { x = strftime("%Y", 1e30); print "[" x "]" }
+%% output
+[]
+
+%% program
+BEGIN { PROCINFO["strftime"] = "%Y"; print length(strftime()); print strftime("%H:%M", 3600, 1), strftime("%H:%M", 3600, 0), strftime("%Z", 0, 1), strftime("%c", 0, 1) }
+%% output
+4
+01:00 01:00 GMT Thu 01 Jan 1970 12:00:00 AM GMT
+
+%% program
+BEGIN { "TZ=ABC3 date -d @0 +%H:%Z" | getline x; print x; ENVIRON["TZ"] = "DEF-3"; "date -d @0 +%H:%Z" | getline y; print y }
+%% output
+21:ABC
+03:DEF
+
+%% program
+BEGIN { print strftime("[%5Ea|%05q|%_5q|%5E|%5][%EEy|%OEy|%EOd|%E5y|%5%|%05%|%^q|%^P|%^#p|%5t|%5EEc|%Ea|%Oy|%Ey]", 0, 1) }
+%% output
+[ %5Ea|0%05q| %_5q| %5E|  %5][%EEy|%OEy|%EOd|%E5y|    %|0000%|%^Q|am|am|    	| %5EEc|%Ea|70|70]
+

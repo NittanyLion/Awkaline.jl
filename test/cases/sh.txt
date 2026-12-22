@@ -1,0 +1,650 @@
+# Commands: `system`, pipes and coprocesses.
+# The output is that of GNU Awk 5.3.2, standard output and error together.
+
+%% program
+BEGIN { system("echo hello world") }
+%% output
+hello world
+
+%% program
+BEGIN { r = system("exit 3"); print r }
+%% output
+3
+
+%% program
+BEGIN { r = system("kill -9 $$"); print r }
+%% output
+265
+
+%% program
+BEGIN { "echo a b c" | getline x; print x; print NR }
+%% output
+a b c
+0
+
+%% program
+BEGIN { while (("printf '1\n2\n3\n'" | getline line) > 0) print "got", line; print NR }
+%% output
+got 1
+got 2
+got 3
+0
+
+%% program
+BEGIN { print "c\nb\na" | "sort"; close("sort"); print "done" }
+%% output
+a
+b
+c
+done
+
+%% program
+BEGIN { print "c\nb\na" | "sort"; print "before" }
+%% output
+a
+b
+c
+before
+
+%% program
+BEGIN { print "b 2\na 10\nc 1" | "sort -k2 -n" }
+%% output
+c 1
+b 2
+a 10
+
+%% program
+BEGIN { print "b 2\na 10\nc 1" | "sort -k2" }
+%% output
+c 1
+a 10
+b 2
+
+%% program
+BEGIN { print "x" | "cat 1>&2" }
+%% output
+x
+
+%% program
+BEGIN { cmd = "sort -r"; print "a" |& cmd; print "b" |& cmd; close(cmd, "to"); while ((cmd |& getline l) > 0) print "from", l; print close(cmd) }
+%% output
+from b
+from a
+0
+
+%% program
+BEGIN { system("echo a; echo b; false"); print system("false"), system("true") }
+%% output
+a
+b
+1 0
+
+%% program
+BEGIN { system("for i in 1 2 3; do echo $i; done") }
+%% output
+1
+2
+3
+
+%% program
+BEGIN { system("i=0; while [ $i -lt 3 ]; do echo \"i=$i\"; i=$((i+1)); done") }
+%% output
+i=0
+i=1
+i=2
+
+%% program
+BEGIN { system("if test -d /etc; then echo yes; else echo no; fi") }
+%% output
+yes
+
+%% program
+BEGIN { system("case abc in a*) echo match;; *) echo none;; esac") }
+%% output
+match
+
+%% program
+BEGIN { system("echo \"$((3*4+2))\" $(echo sub) `echo back`") }
+%% output
+14 sub back
+
+%% program
+BEGIN { system("x=5; echo ${x} ${x:-7} ${y:-7} ${#x} ${y:+set} ${x:+set}") }
+%% output
+5 5 7 1 set
+
+%% program
+BEGIN { system("f=/a/b/c.txt; echo ${f##*/} ${f%.txt} ${f#*/} ${f%%/*}") }
+%% output
+c.txt /a/b/c a/b/c.txt
+
+%% program
+BEGIN { system("nosuchcommand") ; print system("nosuchcommand 2>/dev/null") }
+%% output
+sh: 1: nosuchcommand: not found
+127
+
+%% program
+BEGIN { system("echo 'single $x' \"double\\\"quote\" a\\ b") }
+%% output
+single $x double"quote a b
+
+%% program
+BEGIN { system("printf '%s-%d-%05.2f|%-5s|%5s|\\n' abc 42 3.14159 ab cd") }
+%% output
+abc-42-03.14|ab   |   cd|
+
+%% program
+BEGIN { system("printf '%s\\n' a b c") }
+%% output
+a
+b
+c
+
+%% program
+BEGIN { system("seq 5 | head -2; seq 1 3 10; seq 10 -3 1") }
+%% output
+1
+2
+1
+4
+7
+10
+10
+7
+4
+1
+
+%% program
+BEGIN { system("yes | head -3") }
+%% output
+y
+y
+y
+
+%% program
+BEGIN { system("echo a b c | wc; echo a b c | wc -w; echo abc | wc -c") }
+%% output
+      1       3       6
+3
+4
+
+%% program
+BEGIN { system("printf 'a\\nb\\nb\\nc\\nc\\nc\\n' | uniq -c") }
+%% output
+      1 a
+      2 b
+      3 c
+
+%% program
+BEGIN { system("printf 'a\\nb\\nb\\nc\\nc\\nc\\n' | uniq -d; printf 'a\\nb\\nb\\nc\\n' | uniq -u") }
+%% output
+b
+c
+a
+c
+
+%% program
+BEGIN { system("echo a:b:c | cut -d: -f2; echo a:b:c | cut -d: -f1,3; echo abcdef | cut -c2-4") }
+%% output
+b
+a:c
+bcd
+
+%% program
+BEGIN { system("echo hello | tr a-z A-Z; echo hello | tr -d l; echo aabbcc | tr -s abc; echo hello | tr -c a-f x; echo") }
+%% output
+HELLO
+heo
+abc
+xexxxx
+
+%% program
+BEGIN { system("cat f1; cat -n f1; cat f1 f2 | wc -l") }
+%% output
+alpha 10 red
+beta 20 blue
+
+gamma 30 red
+alpha 5 green
+  delta   7   
+     1	alpha 10 red
+     2	beta 20 blue
+     3	
+     4	gamma 30 red
+     5	alpha 5 green
+     6	  delta   7   
+9
+
+%% program
+BEGIN { system("cat nosuch; echo $?") }
+%% output
+cat: nosuch: No such file or directory
+1
+
+%% program
+BEGIN { system("head -n 1 f1; tail -n 1 f1; tail -n +2 f1; head -1 f1 f2") }
+%% output
+alpha 10 red
+  delta   7   
+beta 20 blue
+
+gamma 30 red
+alpha 5 green
+  delta   7   
+==> f1 <==
+alpha 10 red
+
+==> f2 <==
+a:b:c
+
+%% program
+BEGIN { system("grep a f1; grep -c a f1; grep -n a f1; grep -v a f1; grep -i A f1; grep zzz f1; echo $?") }
+%% output
+alpha 10 red
+beta 20 blue
+gamma 30 red
+alpha 5 green
+  delta   7   
+5
+1:alpha 10 red
+2:beta 20 blue
+4:gamma 30 red
+5:alpha 5 green
+6:  delta   7   
+
+alpha 10 red
+beta 20 blue
+gamma 30 red
+alpha 5 green
+  delta   7   
+1
+
+%% program
+BEGIN { system("echo abc | sed 's/b/X/'; echo aaa | sed 's/a/b/g'; echo aaa | sed 's/a/b/2'; echo 'a b' | sed 's/\\(.\\) \\(.\\)/\\2 \\1/'") }
+%% output
+aXc
+bbb
+aba
+b a
+
+%% program
+BEGIN { system("printf '1\\n2\\n3\\n4\\n' | sed -n '2,3p'; printf '1\\n2\\n3\\n' | sed '$d'; printf '1\\n2\\n3\\n' | sed '2q'; printf '1\\n2\\n' | sed -e 's/1/one/' -e '/2/d'") }
+%% output
+2
+3
+1
+2
+1
+2
+one
+
+%% program
+BEGIN { system("basename /a/b/c.txt; basename /a/b/c.txt .txt; dirname /a/b/c.txt; dirname abc; dirname /") }
+%% output
+c.txt
+c
+/a/b
+.
+/
+
+%% program
+BEGIN { system("echo 3 1 2 | xargs -n1 echo n; echo a b | xargs") }
+%% output
+n 3
+n 1
+n 2
+a b
+
+%% program
+BEGIN { system("expr 3 + 4; expr 10 / 3; expr abc : 'a\\(.\\)c'; expr length abcd; expr 1 '<' 2; echo $?; expr 1 '>' 2; echo $?") }
+%% output
+7
+3
+b
+4
+1
+0
+0
+1
+
+%% program
+BEGIN { system("(echo sub; exit 4); echo $?; { echo group; }") }
+%% output
+sub
+4
+group
+
+%% program
+BEGIN { system("true && echo and; false || echo or; ! true; echo $?") }
+%% output
+and
+or
+1
+
+%% program
+BEGIN { system("cat <<X\nhere $((1+1)) $HOME_NOT\nX\necho after") }
+%% output
+here 2 
+after
+
+%% program
+BEGIN { system("cat <<'X'\nhere $((1+1)) $HOME\nX\n") }
+%% output
+here $((1+1)) $HOME
+
+%% program
+BEGIN { system("echo err >&2; echo out") }
+%% output
+err
+out
+
+%% program
+BEGIN { system("echo both 2>&1 | cat; ls nosuch 2>&1 | wc -l") }
+%% output
+both
+1
+
+%% program
+NR == 1 { system("cat"); print "after" }
+%% input
+l1
+l2
+l3
+%% output
+after
+
+%% program
+{ print | "cat" } END { close("cat"); print "end" }
+%% input
+l1
+l2
+%% output
+l1
+l2
+end
+
+%% program
+BEGIN { system("read a b <<X\n1 2 3\nX\necho \"$b|$a\"") }
+%% output
+2 3|1
+
+%% program
+BEGIN { system("echo a | while read x; do echo \"[$x]\"; done") }
+%% output
+[a]
+
+%% program
+BEGIN { system("set -- p q r; echo $# $1 $@; shift; echo $*") }
+%% output
+3 p p q r
+q r
+
+%% program
+BEGIN { system("f() { echo in f $1; return 7; }; f arg; echo $?") }
+%% output
+in f arg
+7
+
+%% program
+BEGIN { ENVIRON["ZED"] = "zed value"; system("echo \"$ZED\""); "echo $ZED" | getline x; print x }
+%% output
+zed value
+zed value
+
+%% program
+BEGIN { delete ENVIRON["HOME"]; system("echo [$HOME]") }
+%% output
+[]
+
+%% program
+BEGIN { system("cd /etc && pwd; pwd | wc -l") }
+%% output
+/etc
+1
+
+%% program
+BEGIN { system("test 3 -gt 2; echo $?; [ a = b ]; echo $?; [ -f f1 ]; echo $?; [ ! -e f1 ]; echo $?; [ -n x -a -z '' ]; echo $?") }
+%% output
+0
+1
+0
+1
+0
+
+%% program
+BEGIN { print "data" | "cat; exit 5"; r = close("cat; exit 5"); print r }
+%% output
+data
+5
+
+%% program
+BEGIN { "exit 5" | getline; print close("exit 5"); print close("nothing") }
+%% output
+5
+-1
+
+%% program
+BEGIN { "echo a; echo b" | getline x; "echo a; echo b" | getline y; print x, y; close("echo a; echo b"); "echo a; echo b" | getline x; print x }
+%% output
+a b
+a
+
+%% program
+BEGIN { "date +%Y" | getline y; print (y > 2000) }
+%% output
+1
+
+%% program
+BEGIN { print length("date" | getline) ; cmd = "date"; r = (cmd | getline d); print r }
+%% output
+1
+0
+
+%% program
+BEGIN { printf "no newline" | "cat"; close("cat"); print "" }
+%% output
+no newline
+
+%% program
+BEGIN { printf "3\n1\n2\n" | "sort -n | head -1"; }
+%% output
+1
+
+%% program
+BEGIN { print "a" > "/dev/stderr"; print "b" > "/dev/stdout"; print "c" | "cat 1>&2" }
+%% output
+a
+b
+c
+
+%% program
+BEGIN { system("echo x | awk '{ print $1 \"y\" }'") }
+%% output
+xy
+
+%% program
+BEGIN { "awk 'BEGIN { print 1+1 }'" | getline x; print x }
+%% output
+2
+
+%% program
+BEGIN { system("rm -f tmpfile.x; echo hi > tmpfile.x; cat tmpfile.x; echo more >> tmpfile.x; wc -l < tmpfile.x; rm tmpfile.x; ls tmpfile.x 2>/dev/null; echo $?") }
+%% output
+hi
+2
+2
+
+%% program
+BEGIN { system("mkdir -p tmpd.x/a; touch tmpd.x/a/f tmpd.x/g; ls tmpd.x; ls -R tmpd.x; rm -r tmpd.x; test -d tmpd.x; echo $?") }
+%% output
+a
+g
+tmpd.x:
+a
+g
+
+tmpd.x/a:
+f
+1
+
+%% program
+BEGIN { system("echo a* f*; echo '*'; echo f[12]; echo nosuch*") }
+%% output
+a.awk f1 f2 f3
+*
+f1 f2
+nosuch*
+
+%% program
+BEGIN { system("echo one two  three; echo \"one  two\"; echo 'a\\tb'; echo -n x; echo") }
+%% output
+one two three
+one  two
+a	b
+x
+
+%% program
+BEGIN { system("echo 'unterminated") }
+%% output
+sh: 1: Syntax error: Unterminated quoted string
+
+%% program
+BEGIN { system("if true; then echo x") }
+%% output
+sh: 1: Syntax error: end of file unexpected (expecting "fi")
+
+%% program
+BEGIN { system("echo a | | b") }
+%% output
+sh: 1: Syntax error: "|" unexpected
+
+%% program
+BEGIN { system("echo a )") }
+%% output
+sh: 1: Syntax error: ")" unexpected
+
+%% program
+BEGIN { system("") ; print system("") }
+%% output
+0
+
+%% program
+BEGIN { system("  # only a comment") ; print system("true # c") }
+%% output
+0
+
+%% program
+BEGIN { system("tac f1; rev f1; nl f1") }
+%% output
+  delta   7   
+alpha 5 green
+gamma 30 red
+
+beta 20 blue
+alpha 10 red
+der 01 ahpla
+eulb 02 ateb
+
+der 03 ammag
+neerg 5 ahpla
+   7   atled  
+     1	alpha 10 red
+     2	beta 20 blue
+       
+     3	gamma 30 red
+     4	alpha 5 green
+     5	  delta   7   
+
+%% program
+BEGIN { system("printf 'b\\na\\nc\\n' | sort -r; printf '10\\n9\\n1\\n' | sort; printf '10\\n9\\n1\\n' | sort -n; printf 'a\\na\\nb\\n' | sort -u") }
+%% output
+c
+b
+a
+1
+10
+9
+1
+9
+10
+a
+b
+
+%% program
+BEGIN { system("printf 'x,3\\ny,1\\nz,2\\n' | sort -t, -k2,2n; printf 'x 3 b\\ny 3 a\\nz 2 c\\n' | sort -k2,2nr -k3") }
+%% output
+y,1
+z,2
+x,3
+y 3 a
+x 3 b
+z 2 c
+
+%% program
+BEGIN { system("printf 'B\\na\\nA\\nb\\n_\\n1\\n' | sort; printf 'B\\na\\nA\\nb\\n' | LC_ALL=C sort") }
+%% output
+_
+1
+a
+A
+b
+B
+A
+B
+a
+b
+
+%% program
+BEGIN { system("echo a b > /dev/null; echo c; echo d | tee tee.x; cat tee.x; rm tee.x") }
+%% output
+c
+d
+d
+
+%% program
+BEGIN { system("sleep 0.1; echo slept") }
+%% output
+slept
+
+%% program
+BEGIN { system("echo $0 $#; echo ${1:-none}") }
+%% output
+sh 0
+none
+
+%% program
+BEGIN { system("echo hello | od -c; echo hello | cksum") }
+%% output
+0000000   h   e   l   l   o  \n
+0000006
+3015617425 6
+
+%% program
+BEGIN { system("trap '' 1; umask 022; echo ok; type echo; command -v cat >/dev/null; echo $?") }
+%% output
+ok
+echo is a shell builtin
+0
+
+%% program
+BEGIN { system("eval 'echo ev'; x='a b'; for w in $x; do echo $w; done; for w in \"$x\"; do echo $w; done") }
+%% output
+ev
+a
+b
+a b
+
+%% program
+BEGIN { system("echo {a,b}; echo ~root; echo a~b") }
+%% output
+{a,b}
+/root
+a~b
+
+%% program
+BEGIN { system("i=5; until [ $i -eq 3 ]; do i=$((i-1)); done; echo $i; for i in 1 2 3; do [ $i = 2 ] && continue; [ $i = 3 ] && break; echo $i; done") }
+%% output
+3
+1
+

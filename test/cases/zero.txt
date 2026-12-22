@@ -1,0 +1,126 @@
+# Signs of zero and infinity.
+# The output is that of GNU Awk 5.3.2, standard output and error together.
+
+%% program
+BEGIN { print 5 / (0) }
+%% output
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { print 5 % (0) }
+%% output
+awk: cmd. line:1: fatal: division by zero attempted in `%'
+%% status 2
+
+%% program
+BEGIN { print 5 / +0 }
+%% output
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { print 5 / - -0 }
+%% output
+awk: cmd. line:1: error: division by zero attempted
+%% status 1
+
+%% program
+BEGIN { print 5 / - 0 ^ 2; print 6 % 0 }
+%% output
+awk: cmd. line:1: error: division by zero attempted
+awk: cmd. line:1: error: division by zero attempted in `%'
+%% status 1
+
+%% program
+BEGIN { print 5 / 1e-400 }
+%% output
+awk: cmd. line:1: error: division by zero attempted
+%% status 1
+
+%% program
+BEGIN { x %= 0 }
+%% output
+awk: cmd. line:1: fatal: division by zero attempted in `%='
+%% status 2
+
+%% program
+BEGIN { x /= 0 }
+%% output
+awk: cmd. line:1: fatal: division by zero attempted in `/='
+%% status 2
+
+%% program
+BEGIN { print 5 / 0 ^ 0, 5 / 2 ^ (0) }
+%% output
+5 5
+
+%% program
+BEGIN { print 5 / -"0" }
+%% output
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { print 5 / 0; print 6 % 0 }
+%% args -M
+%% output
+awk: cmd. line:1: error: division by zero attempted
+awk: cmd. line:1: error: division by zero attempted in `%'
+%% status 1
+
+%% program
+BEGIN { print 5 / 0.0 }
+%% args -M
+%% output
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { x = 5; x %= 0.0 }
+%% args -M
+%% output
+awk: cmd. line:1: fatal: division by zero attempted in `%'
+%% status 2
+
+%% program
+BEGIN { x = 5; x %= 0 }
+%% args -M
+%% output
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { x = 5; x /= 0 }
+%% args -M
+%% output
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { printf "%.10g\n", 5 / 1e-400 }
+%% args -M
+%% output
+5e+400
+
+%% program
+BEGIN { print 5 / 0 ^ 1 }
+%% args -M
+%% output
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { print 5 % (0) }
+%% args -M
+%% output
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { print 5.5 % (0) }
+%% args -M
+%% output
+awk: cmd. line:1: fatal: division by zero attempted in `%'
+%% status 2
+

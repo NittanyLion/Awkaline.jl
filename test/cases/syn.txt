@@ -1,0 +1,556 @@
+# Newlines, comments and the end of the program.
+# The output is that of GNU Awk 5.3.2, standard output and error together.
+
+%% program
+BEGIN { print 1 + # foo
+ }
+%% output
+awk: cmd. line:2: BEGIN { print 1 + # foo
+awk: cmd. line:2:                   ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print 1 + # foo
+%% output
+awk: cmd. line:2: BEGIN { print 1 + # foo
+awk: cmd. line:2:                   ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print 1 # foo
+%% output
+awk: cmd. line:1: (END OF FILE)
+awk: cmd. line:1:                 ^ source files / command-line arguments must contain complete functions or rules
+%% status 1
+
+%% program
+BEGIN { print 1 + # foo
+%% output
+awk: cmd. line:2: BEGIN { print 1 + # foo
+awk: cmd. line:2:                   ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print 1 +
+%% output
+awk: cmd. line:2: BEGIN { print 1 +
+awk: cmd. line:2:                  ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { print 1 +
+%% output
+awk: cmd. line:2: BEGIN { print 1 +
+awk: cmd. line:2:                  ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { print 1
+%% output
+awk: cmd. line:1: BEGIN { print 1
+awk: cmd. line:1:                ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { print 1
+  # comment
+%% output
+awk: cmd. line:2: (END OF FILE)
+awk: cmd. line:2:   ^ source files / command-line arguments must contain complete functions or rules
+%% status 1
+
+%% program
+BEGIN { print 1; 
+  x = (3
+  )
+%% output
+awk: cmd. line:3:   x = (3
+awk: cmd. line:3:         ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { print 1 }
+{ print
+
+
+%% output
+awk: cmd. line:3: 
+awk: cmd. line:3: ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { print 1 }
+{ print
+%% output
+awk: cmd. line:2: { print
+awk: cmd. line:2:        ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { print 1 }
+{ x = (1 + 
+
+  2
+  ;
+%% output
+awk: cmd. line:3: { x = (1 + 
+awk: cmd. line:3:            ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { x = (1
++2) }
+%% output
+awk: cmd. line:2: BEGIN { x = (1
+awk: cmd. line:2:               ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { x = (1,
++2) }
+%% output
+awk: cmd. line:2: +2) }
+awk: cmd. line:2:     ^ syntax error
+%% status 1
+
+%% program
+BEGIN { x = (1 +
++2) }
+%% output
+awk: cmd. line:2: BEGIN { x = (1 +
+awk: cmd. line:2:                 ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { if (1)
+%% output
+awk: cmd. line:1: BEGIN { if (1)
+awk: cmd. line:1:               ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { if (1)
+%% output
+awk: cmd. line:1: BEGIN { if (1)
+awk: cmd. line:1:               ^ unexpected newline or end of string
+%% status 1
+
+%% program
+function f(a,
+%% output
+awk: cmd. line:1: function f(a,
+awk: cmd. line:1:              ^ unexpected newline or end of string
+%% status 1
+
+%% program
+function f(a,
+%% output
+awk: cmd. line:1: function f(a,
+awk: cmd. line:1:              ^ unexpected newline or end of string
+%% status 1
+
+%% program
+/a/ {
+print "x
+%% output
+awk: cmd. line:2: print "x
+awk: cmd. line:2:       ^ unterminated string
+%% status 1
+
+%% program
+/a/ {
+print "x
+%% output
+awk: cmd. line:2: print "x
+awk: cmd. line:2:       ^ unterminated string
+%% status 1
+
+%% program
+BEGIN { print 1
+
+%% output
+awk: cmd. line:1: BEGIN { print 1
+awk: cmd. line:1:                ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { print 1; # x
+
+%% output
+awk: cmd. line:1: (END OF FILE)
+awk: cmd. line:1:                  ^ source files / command-line arguments must contain complete functions or rules
+%% status 1
+
+%% program
+function f() { break }
+BEGIN { x = 1 1 1
+  continue
+  if (x) break
+  1 = 2 }
+%% output
+awk: cmd. line:1: error: `break' is not allowed outside a loop or switch
+awk: cmd. line:1: error: `break' is not allowed outside a loop or switch
+awk: cmd. line:3: error: `continue' is not allowed outside a loop
+awk: cmd. line:3: error: `continue' is not allowed outside a loop
+awk: cmd. line:4: error: `break' is not allowed outside a loop or switch
+awk: cmd. line:4: error: `break' is not allowed outside a loop or switch
+awk: cmd. line:5:   1 = 2 }
+awk: cmd. line:5:     ^ syntax error
+%% status 1
+
+%% program
+BEGIN { for (i in a; ;) print }
+%% output
+awk: cmd. line:1: BEGIN { for (i in a; ;) print }
+awk: cmd. line:1:                    ^ syntax error
+%% status 1
+
+%% program
+BEGIN { for (i in a) }
+%% output
+awk: cmd. line:1: BEGIN { for (i in a) }
+awk: cmd. line:1:                      ^ syntax error
+%% status 1
+
+%% program
+BEGIN {
+	print 1,,2
+	x = 3 }
+%% output
+awk: cmd. line:2: 	print 1,,2
+awk: cmd. line:2: 	        ^ syntax error
+%% status 1
+
+%% program
+BEGIN { x = "abc\
+def"; print x; y = = 3 }
+%% output
+awk: cmd. line:2: def"; print x; y = = 3 }
+awk: cmd. line:2:                    ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print "x\
+%% output
+awk: cmd. line:2: BEGIN { print "x\
+awk: cmd. line:2:               ^ unterminated string
+%% status 1
+
+%% program
+BEGIN { print /ab
+/ }
+%% output
+awk: cmd. line:1: BEGIN { print /ab
+awk: cmd. line:1:                ^ unterminated regexp
+%% status 1
+
+%% program
+BEGIN { print "a" \ }
+%% output
+awk: cmd. line:1: BEGIN { print "a" \ }
+awk: cmd. line:1:                   ^ backslash not last character on line
+%% status 1
+
+%% program
+/x
+%% output
+awk: cmd. line:1: /x
+awk: cmd. line:1:  ^ unterminated regexp
+%% status 1
+
+%% program
+{ $ }
+%% output
+awk: cmd. line:1: { $ }
+awk: cmd. line:1:     ^ syntax error
+%% status 1
+
+%% program
+BEGIN { a[1 }
+%% output
+awk: cmd. line:1: BEGIN { a[1 }
+awk: cmd. line:1:             ^ syntax error
+%% status 1
+
+%% program
+BEGIN { a[1][2] [3] = 1 }
+%% output
+awk: cmd. line:1: BEGIN { a[1][2] [3] = 1 }
+awk: cmd. line:1:                 ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print a . b }
+%% output
+awk: cmd. line:1: BEGIN { print a . b }
+awk: cmd. line:1:                 ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print a & b }
+%% output
+awk: cmd. line:1: BEGIN { print a & b }
+awk: cmd. line:1:                 ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print 1; } }
+%% output
+awk: cmd. line:1: BEGIN { print 1; } }
+awk: cmd. line:1:                    ^ syntax error
+%% status 1
+
+%% program
+} BEGIN { }
+%% output
+awk: cmd. line:1: } BEGIN { }
+awk: cmd. line:1: ^ syntax error
+%% status 1
+
+%% program
+)
+%% output
+awk: cmd. line:1: )
+awk: cmd. line:1: ^ syntax error
+%% status 1
+
+%% program
+  
+%% output
+
+%% program
+
+%% output
+
+%% program
+# only comment
+%% output
+
+%% program
+BEGIN { print length( }
+%% output
+awk: cmd. line:1: BEGIN { print length( }
+awk: cmd. line:1:                       ^ syntax error
+%% status 1
+
+%% program
+BEGIN { f(1,) }
+%% output
+awk: cmd. line:1: BEGIN { f(1,) }
+awk: cmd. line:1:             ^ syntax error
+%% status 1
+
+%% program
+function f(1) {}
+%% output
+awk: cmd. line:1: function f(1) {}
+awk: cmd. line:1:            ^ syntax error
+%% status 1
+
+%% program
+function (a) {}
+%% output
+awk: cmd. line:1: function (a) {}
+awk: cmd. line:1:          ^ syntax error
+%% status 1
+
+%% program
+function f(a b) {}
+%% output
+awk: cmd. line:1: function f(a b) {}
+awk: cmd. line:1:              ^ syntax error
+%% status 1
+
+%% program
+function f(a
+,b) { print b } BEGIN { f(1,
+2) }
+%% output
+awk: cmd. line:2: function f(a
+awk: cmd. line:2:             ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { if (1) else print 2 }
+%% output
+awk: cmd. line:1: BEGIN { if (1) else print 2 }
+awk: cmd. line:1:                ^ syntax error
+%% status 1
+
+%% program
+BEGIN { do print 1 while (0) }
+%% output
+awk: cmd. line:1: BEGIN { do print 1 while (0) }
+awk: cmd. line:1:                    ^ syntax error
+%% status 1
+
+%% program
+BEGIN { do { print 1 } until (1) }
+%% output
+awk: cmd. line:1: BEGIN { do { print 1 } until (1) }
+awk: cmd. line:1:                        ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print > "x" > "y" }
+%% output
+awk: cmd. line:1: BEGIN { print > "x" > "y" }
+awk: cmd. line:1:                     ^ syntax error
+%% status 1
+
+%% program
+BEGIN { switch (1) { print 1 } }
+%% output
+awk: cmd. line:1: BEGIN { switch (1) { print 1 } }
+awk: cmd. line:1:                      ^ syntax error
+%% status 1
+
+%% program
+BEGIN { switch (1) { case x: print 1 } }
+%% output
+awk: cmd. line:1: BEGIN { switch (1) { case x: print 1 } }
+awk: cmd. line:1:                           ^ syntax error
+%% status 1
+
+%% program
+BEGIN { return; }
+%% output
+awk: cmd. line:1: BEGIN { return; }
+awk: cmd. line:1:         ^ `return' used outside function context
+%% status 1
+
+%% program
+function f() { return return }
+%% output
+awk: cmd. line:1: function f() { return return }
+awk: cmd. line:1:                       ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print getline < "f1" "x" }
+%% output
+1x
+
+%% program
+BEGIN { printf("%s\n", "a") > "/dev/stdout"; printf("a"), "b" }
+%% output "a\na"
+
+%% program
+@include "lib"
+BEGIN { print lib(2) }
+%% output
+22
+
+%% program
+@include "lib.awk"
+@include "lib"
+BEGIN { print lib(2) }
+%% output
+22
+
+%% program
+@include "b"
+BEGIN { }
+%% output
+awk: In file included from a:2,
+awk:                  from b:1,
+awk: bad:4: 1 = 2
+awk: bad:4:   ^ syntax error
+%% status 1
+
+%% program
+@include lib
+%% output
+awk: cmd. line:1: @include lib
+awk: cmd. line:1:          ^ syntax error
+%% status 1
+
+%% program
+@include "lib" BEGIN { }
+%% output
+awk: cmd. line:1: @include "lib" BEGIN { }
+awk: cmd. line:1:                ^ syntax error
+%% status 1
+
+%% program
+@load "nosuch"
+BEGIN { }
+%% output
+awk: cmd. line:1: error: cannot open shared library `nosuch' for reading: No such file or directory
+%% status 1
+
+%% program
+@namespace "foo"
+BEGIN { x = 1; print foo::x, awk::x "|" }
+%% output
+1 |
+
+%% program
+@namespace "foo bar"
+BEGIN { }
+%% output
+awk: cmd. line:1: error: namespace name `foo bar' must meet identifier naming rules
+%% status 1
+
+%% program
+@namespace "for"
+BEGIN { }
+%% output
+awk: cmd. line:1: error: using reserved identifier `for' as a namespace is not allowed
+%% status 1
+
+%% program
+BEGIN { a::b = 1; print a::b, b "|"; a:: b = 2 }
+%% output
+awk: cmd. line:1: error: qualified identifier `a::' is badly formed
+awk: cmd. line:1: BEGIN { a::b = 1; print a::b, b "|"; a:: b = 2 }
+awk: cmd. line:1:                                            ^ syntax error
+%% status 1
+
+%% program
+BEGIN { a::b::c = 1 }
+%% output
+awk: cmd. line:1: error: identifier `a::b::c': namespace separator can only appear once in a qualified name
+%% status 1
+
+%% program
+BEGIN { awk::x = 3; print x }
+%% output
+3
+
+%% program
+BEGIN { x::NR = 3; }
+%% output
+
+%% program
+@namespace "foo"
+function f() { print "f" }
+BEGIN { f(); foo::f(); print NR; g = "foo::f"; @g() }
+%% output
+f
+f
+0
+f
+
+%% program
+BEGIN { print -"" , +"", !"", -0 }
+%% output
+0 0 1 0
+
+%% program
+BEGIN { print 1==1, 1=="1", "a"=="a" }
+%% output
+1 1 1
+
+%% program
+BEGIN { print 1 in a, (1 in a) + 1 }
+%% output
+0 1
+
+%% program
+BEGIN { $3 = 1; print NF, $0 "|"; $0 = "a b c"; print NF; NF++; print $0 "|" }
+%% output
+3   1|
+3
+a b c |
+

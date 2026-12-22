@@ -1,0 +1,677 @@
+# Mistakes in programs.
+# The output is that of GNU Awk 5.3.2, standard output and error together.
+
+%% program
+BEGIN { print "a }
+%% output
+awk: cmd. line:1: BEGIN { print "a }
+awk: cmd. line:1:               ^ unterminated string
+%% status 1
+
+%% program
+BEGIN { print /a }
+%% output
+awk: cmd. line:1: BEGIN { print /a }
+awk: cmd. line:1:                ^ unterminated regexp
+%% status 1
+
+%% program
+BEGIN { print 1 +  }
+%% output
+awk: cmd. line:1: BEGIN { print 1 +  }
+awk: cmd. line:1:                    ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print 1
+%% output
+awk: cmd. line:1: BEGIN { print 1
+awk: cmd. line:1:                ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { if (1) print 1; else }
+%% output
+awk: cmd. line:1: BEGIN { if (1) print 1; else }
+awk: cmd. line:1:                              ^ syntax error
+%% status 1
+
+%% program
+{ print $1 )
+%% output
+awk: cmd. line:1: { print $1 )
+awk: cmd. line:1:            ^ syntax error
+%% status 1
+
+%% program
+BEGIN { x = 1 y = 2 }
+%% output
+awk: cmd. line:1: BEGIN { x = 1 y = 2 }
+awk: cmd. line:1:                 ^ syntax error
+%% status 1
+
+%% program
+function f(a, a) { } BEGIN { }
+%% output
+awk: cmd. line:1: error: function `f': parameter #2, `a', duplicates parameter #1
+%% status 1
+
+%% program
+function f(f) { } BEGIN { }
+%% output
+awk: cmd. line:1: error: function `f': cannot use function name as parameter name
+%% status 1
+
+%% program
+function f(a) { return a } function f(b) { return b } BEGIN { f(1) }
+%% output
+awk: cmd. line:1: error: function name `f' previously defined
+%% status 1
+
+%% program
+BEGIN { f = 1; f(2) }
+%% output
+awk: cmd. line:1: error: attempt to use non-function `f' in function call
+%% status 1
+
+%% program
+function g() { } BEGIN { g = 1 }
+%% output
+awk: cmd. line:1: error: function `g' called with space between name and `(',
+or used as a variable or an array
+%% status 1
+
+%% program
+BEGIN { return 1 }
+%% output
+awk: cmd. line:1: BEGIN { return 1 }
+awk: cmd. line:1:         ^ `return' used outside function context
+%% status 1
+
+%% program
+BEGIN { break }
+%% output
+awk: cmd. line:1: error: `break' is not allowed outside a loop or switch
+awk: cmd. line:1: error: `break' is not allowed outside a loop or switch
+%% status 1
+
+%% program
+BEGIN { continue }
+%% output
+awk: cmd. line:1: error: `continue' is not allowed outside a loop
+awk: cmd. line:1: error: `continue' is not allowed outside a loop
+%% status 1
+
+%% program
+BEGIN { next }
+%% output
+awk: cmd. line:1: error: `next' used in BEGIN action
+%% status 1
+
+%% program
+END { next }
+%% output
+awk: cmd. line:1: error: `next' used in END action
+%% status 1
+
+%% program
+function f() { next } BEGIN { f() }
+%% output
+awk: cmd. line:1: fatal: `next' cannot be called from a `BEGIN' rule
+%% status 2
+
+%% program
+BEGIN { getline = 3 }
+%% output
+awk: cmd. line:1: BEGIN { getline = 3 }
+awk: cmd. line:1:                 ^ syntax error
+%% status 1
+
+%% program
+BEGIN { 1 = 2 }
+%% output
+awk: cmd. line:1: BEGIN { 1 = 2 }
+awk: cmd. line:1:           ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print length(1, 2) }
+%% output
+awk: cmd. line:1: BEGIN { print length(1, 2) }
+awk: cmd. line:1:                          ^ 2 is invalid as number of arguments for length
+%% status 1
+
+%% program
+BEGIN { print substr("a") }
+%% output
+awk: cmd. line:1: BEGIN { print substr("a") }
+awk: cmd. line:1:                         ^ 1 is invalid as number of arguments for substr
+%% status 1
+
+%% program
+BEGIN { print index("a") }
+%% output
+awk: cmd. line:1: BEGIN { print index("a") }
+awk: cmd. line:1:                        ^ 1 is invalid as number of arguments for index
+%% status 1
+
+%% program
+BEGIN { a[1] = 1; a = 2 }
+%% output
+awk: cmd. line:1: fatal: attempt to use array `a' in a scalar context
+%% status 2
+
+%% program
+BEGIN { a = 2; a[1] = 1 }
+%% output
+awk: cmd. line:1: fatal: attempt to use scalar `a' as an array
+%% status 2
+
+%% program
+function f(x) { x[1] = 1 } BEGIN { y = 3; f(y) }
+%% output
+awk: cmd. line:1: fatal: attempt to use scalar parameter `x' as an array
+%% status 2
+
+%% program
+function f(x) { x = 1 } BEGIN { y[1]; f(y) }
+%% output
+awk: cmd. line:1: fatal: attempt to use array `x (from y)' in a scalar context
+%% status 2
+
+%% program
+BEGIN { print $(-1) }
+%% output
+awk: cmd. line:1: fatal: attempt to access field -1
+%% status 2
+
+%% program
+BEGIN { NF = -1 }
+%% output
+awk: cmd. line:1: fatal: NF set to negative value
+%% status 2
+
+%% program
+BEGIN { x = "a["; print "b" ~ x }
+%% output
+awk: cmd. line:1: fatal: invalid regexp: Invalid regular expression: /a[/
+%% status 2
+
+%% program
+BEGIN { print "b" ~ /a[/ }
+%% output
+awk: cmd. line:1: BEGIN { print "b" ~ /a[/ }
+awk: cmd. line:1:                      ^ unterminated regexp
+%% status 1
+
+%% program
+BEGIN { print "b" ~ "a(" }
+%% output
+awk: cmd. line:1: fatal: invalid regexp: Unmatched ( or \(: /a(/
+%% status 2
+
+%% program
+BEGIN { print 1 % 0 }
+%% output
+awk: cmd. line:1: error: division by zero attempted in `%'
+%% status 1
+
+%% program
+BEGIN { x = 0; print 5 % x }
+%% output
+awk: cmd. line:1: fatal: division by zero attempted in `%'
+%% status 2
+
+%% program
+BEGIN { x = 0; y = 4; y /= x }
+%% output
+awk: cmd. line:1: fatal: division by zero attempted in `/='
+%% status 2
+
+%% program
+BEGIN { x = 0; y = 4; y %= x }
+%% output
+awk: cmd. line:1: fatal: division by zero attempted in `%='
+%% status 2
+
+%% program
+BEGIN { print; print 08, 1.2.3 }
+%% output
+
+8 1.20.3
+
+%% program
+BEGIN { @include "nosuchfile" }
+%% output
+awk: cmd. line:1: BEGIN { @include "nosuchfile" }
+awk: cmd. line:1:          ^ syntax error
+%% status 1
+
+%% program
+@include "nosuchfile"
+BEGIN { }
+%% output
+awk: cmd. line:1: error: cannot open source file `nosuchfile' for reading: No such file or directory
+%% status 1
+
+%% program
+@foo
+BEGIN { }
+%% output
+awk: cmd. line:1: @foo
+awk: cmd. line:1:  ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print "abc" > "" }
+%% output
+awk: cmd. line:1: fatal: expression for `>' redirection has null string value
+%% status 2
+
+%% program
+BEGIN { getline x < "" ; print x }
+%% output
+awk: cmd. line:1: fatal: expression for `<' redirection has null string value
+%% status 2
+
+%% program
+BEGIN { printf }
+%% output
+awk: cmd. line:1: fatal: printf: no arguments
+%% status 2
+
+%% program
+BEGIN { printf "%d" }
+%% output
+awk: cmd. line:1: fatal: not enough arguments to satisfy format string
+	`%d'
+	 ^ ran out for this one
+%% status 2
+
+%% program
+BEGIN { printf "%z %d\n", 1 }
+%% output
+%d
+
+%% program
+BEGIN { delete x; x = 1 }
+%% output
+awk: cmd. line:1: fatal: attempt to use array `x' in a scalar context
+%% status 2
+
+%% program
+BEGIN { print toupper() }
+%% output
+awk: cmd. line:1: BEGIN { print toupper() }
+awk: cmd. line:1:                       ^ 0 is invalid as number of arguments for toupper
+%% status 1
+
+%% program
+BEGIN { print sprintf("%2$s %1$s", "a", "b"), sprintf("%1$s %s", "a") }
+%% output
+awk: cmd. line:1: fatal: must use `count$' on all formats or none
+%% status 2
+
+%% program
+BEGIN { a["x"]["y"] = 1; print a["x"] }
+%% output
+awk: cmd. line:1: fatal: attempt to use array `a["x"]' in a scalar context
+%% status 2
+
+%% program
+BEGIN { a["x"] = 1; a["x"]["y"] = 1 }
+%% output
+awk: cmd. line:1: fatal: attempt to use scalar `a["x"]' as an array
+%% status 2
+
+%% program
+BEGIN { x = 1; for (i in x) print i }
+%% output
+awk: cmd. line:1: fatal: attempt to use scalar `x' as an array
+%% status 2
+
+%% program
+BEGIN { x = 1; delete x[1] }
+%% output
+awk: cmd. line:1: fatal: attempt to use scalar `x' as an array
+%% status 2
+
+%% program
+BEGIN { x = 1; if (1 in x) print }
+%% output
+awk: cmd. line:1: fatal: attempt to use scalar `x' as an array
+%% status 2
+
+%% program
+BEGIN { exit "3x" }
+%% output
+%% status 3
+
+%% program
+BEGIN { exit -1 }
+%% output
+%% status 255
+
+%% program
+BEGIN { exit 256 + 7 }
+%% output
+%% status 7
+
+%% program
+{ 
+  print "x"
+  foo bar baz (
+}
+%% output
+awk: cmd. line:4:   foo bar baz (
+awk: cmd. line:4:                ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN {
+  print "ok"
+  print 1,,2
+}
+%% output
+awk: cmd. line:3:   print 1,,2
+awk: cmd. line:3:           ^ syntax error
+%% status 1
+
+%% program
+BEGIN { if (1) { print "x" }
+%% output
+awk: cmd. line:1: BEGIN { if (1) { print "x" }
+awk: cmd. line:1:                             ^ unexpected newline or end of string
+%% status 1
+
+%% program
+BEGIN { while (1 { } }
+%% output
+awk: cmd. line:1: BEGIN { while (1 { } }
+awk: cmd. line:1:                  ^ syntax error
+%% status 1
+
+%% program
+BEGIN
+{ print }
+%% output
+awk: cmd. line:2: BEGIN blocks must have an action part
+%% status 1
+
+%% program
+function f { }
+%% output
+awk: cmd. line:1: function f { }
+awk: cmd. line:1:            ^ syntax error
+%% status 1
+
+%% program
+function 1f() { }
+%% output
+awk: cmd. line:1: function 1f() { }
+awk: cmd. line:1:          ^ syntax error
+%% status 1
+
+%% program
+func f(a) { print a } BEGIN { f(5) }
+%% output
+5
+
+%% program
+BEGIN { print a b c d ; print -"3x", +"4y", !"5" }
+%% output
+
+-3 4 0
+
+%% program
+BEGIN { `ls` }
+%% output
+awk: cmd. line:1: BEGIN { `ls` }
+awk: cmd. line:1:         ^ invalid char '`' in expression
+%% status 1
+
+%% program
+BEGIN { print "ø" ; x# }
+%% output
+awk: cmd. line:1: (END OF FILE)
+awk: cmd. line:1:                       ^ source files / command-line arguments must contain complete functions or rules
+%% status 1
+
+%% program
+BEGIN { regex = "\\."; print "a.b" ~ regex, "a.b" ~ "\.", "\y" }
+%% output
+awk: cmd. line:1: warning: escape sequence `\.' treated as plain `.'
+awk: cmd. line:1: warning: escape sequence `\y' treated as plain `y'
+1 1 y
+
+%% program
+BEGIN { printf "%s\n" , "a" "b" , ; }
+%% output
+awk: cmd. line:1: BEGIN { printf "%s\n" , "a" "b" , ; }
+awk: cmd. line:1:                                   ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print > }
+%% output
+awk: cmd. line:1: BEGIN { print > }
+awk: cmd. line:1:                 ^ syntax error
+%% status 1
+
+%% program
+BEGIN { "date" | }
+%% output
+awk: cmd. line:1: BEGIN { "date" | }
+awk: cmd. line:1:                  ^ syntax error
+%% status 1
+
+%% program
+BEGIN { a[] = 1 }
+%% output
+awk: cmd. line:1: BEGIN { a[] = 1 }
+awk: cmd. line:1:           ^ syntax error
+%% status 1
+
+%% program
+BEGIN { delete }
+%% output
+awk: cmd. line:1: BEGIN { delete }
+awk: cmd. line:1:                ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print length; print length() ; print length (); print length + 1 }
+%% output
+0
+0
+0
+1
+
+%% program
+BEGIN { in = 3 }
+%% output
+awk: cmd. line:1: BEGIN { in = 3 }
+awk: cmd. line:1:         ^ syntax error
+%% status 1
+
+%% program
+BEGIN { case = 3 }
+%% output
+awk: cmd. line:1: BEGIN { case = 3 }
+awk: cmd. line:1:         ^ syntax error
+%% status 1
+
+%% program
+BEGIN { print systime(1) }
+%% output
+awk: cmd. line:1: BEGIN { print systime(1) }
+awk: cmd. line:1:                        ^ 1 is invalid as number of arguments for systime
+%% status 1
+
+%% program
+BEGIN { print a ? b : }
+%% output
+awk: cmd. line:1: BEGIN { print a ? b : }
+awk: cmd. line:1:                       ^ syntax error
+%% status 1
+
+%% program
+BEGIN { a = b ~ c ~ d; print a = 3 }
+%% output
+3
+
+%% program
+BEGIN { for (;;) { if (++i > 3) break } print i; for (i in a in b) print }
+%% output
+awk: cmd. line:1: BEGIN { for (;;) { if (++i > 3) break } print i; for (i in a in b) print }
+awk: cmd. line:1:                                                              ^ syntax error
+%% status 1
+
+%% program
+BEGIN { for (i in a; ;) print }
+%% output
+awk: cmd. line:1: BEGIN { for (i in a; ;) print }
+awk: cmd. line:1:                    ^ syntax error
+%% status 1
+
+%% program
+BEGIN { switch (1) { case 1: case 2: print "x"; default: default: print } }
+%% output
+awk: cmd. line:1: error: duplicate `default' detected in switch body
+%% status 1
+
+%% program
+BEGIN { getline x y; }
+%% output
+
+%% program
+BEGIN { print "a" "b" > "/dev/stdout" ".x" }
+%% output
+awk: cmd. line:1: fatal: cannot redirect to `/dev/stdout.x': Permission denied
+%% status 2
+
+%% program
+BEGIN { print -x++, - - 3, !!x, 2 - -2, 2--2 }
+%% output
+awk: cmd. line:1: BEGIN { print -x++, - - 3, !!x, 2 - -2, 2--2 }
+awk: cmd. line:1:                                            ^ syntax error
+%% status 1
+
+%% program
+BEGINFILE { getline } BEGIN { }
+%% output
+awk: cmd. line:1: error: non-redirected `getline' invalid inside `BEGINFILE' rule
+%% status 1
+
+%% program
+ENDFILE { next }
+%% output
+awk: cmd. line:1: error: `next' used in ENDFILE action
+%% status 1
+
+%% program
+BEGIN { nextfile } BEGINFILE { next }
+%% output
+awk: cmd. line:1: error: `nextfile' used in BEGIN action
+awk: cmd. line:1: error: `next' used in BEGINFILE action
+%% status 1
+
+%% program
+BEGIN, END { print }
+%% output
+awk: cmd. line:1: BEGIN, END { print }
+awk: cmd. line:1:      ^ syntax error
+%% status 1
+
+%% program
+/a/, { print }
+%% output
+awk: cmd. line:1: /a/, { print }
+awk: cmd. line:1:      ^ syntax error
+%% status 1
+
+%% program
+BEGIN { SYMTAB = 3 }
+%% output
+awk: cmd. line:1: fatal: attempt to use array `SYMTAB' in a scalar context
+%% status 2
+
+%% program
+BEGIN { delete SYMTAB["x"] }
+%% output
+awk: cmd. line:1: fatal: `delete' is not allowed with SYMTAB
+%% status 2
+
+%% program
+BEGIN { delete FUNCTAB }
+%% output
+awk: cmd. line:1: fatal: `delete' is not allowed with FUNCTAB
+%% status 2
+
+%% program
+BEGIN { print NR = 3, NR; $3 = "x"; print NF, $0; NF = 5; print $0 "|" }
+%% output
+3 3
+3   x
+  x  |
+
+%% program
+BEGIN { x ~ /a(/; y ~ /b(/ }
+%% output
+awk: cmd. line:1: error: Unmatched ( or \(: /a(/
+%% status 1
+
+%% program
+BEGIN { x ~ /a(/; return; z = 5 / 0 }
+%% output
+awk: cmd. line:1: error: Unmatched ( or \(: /a(/
+%% status 1
+
+%% program
+BEGIN { return; x ~ /a(/; z = 5 / 0 }
+%% output
+awk: cmd. line:1: BEGIN { return; x ~ /a(/; z = 5 / 0 }
+awk: cmd. line:1:         ^ `return' used outside function context
+%% status 1
+
+%% program
+BEGIN { print "a"; print 5 / !1 }
+%% output
+awk: cmd. line:1: error: division by zero attempted
+%% status 1
+
+%% program
+BEGIN { print "a"; print x % !"x" }
+%% output
+awk: cmd. line:1: error: division by zero attempted in `%'
+%% status 1
+
+%% program
+BEGIN { print "a"; print x / !!0, 5 / !0 }
+%% output
+awk: cmd. line:1: error: division by zero attempted
+%% status 1
+
+%% program
+BEGIN { print "a"; print 5 / !1 }
+%% args -s
+%% output
+a
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { print "a"; print x / 0 ^ 2 }
+%% args -s
+%% output
+a
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+
+%% program
+BEGIN { print "a"; print 5 / +0 }
+%% output
+a
+awk: cmd. line:1: fatal: division by zero attempted
+%% status 2
+

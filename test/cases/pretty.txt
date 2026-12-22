@@ -1,0 +1,1062 @@
+# Listings: options `-o` and `-p`.
+# The output is that of GNU Awk 5.3.2, standard output and error together.
+
+%% program
+# top comment
+BEGIN { # c0
+	# c1
+	x = 1 # c2
+	# c3
+
+	# c4
+	y = 2; # c5
+	; # c6
+	# c7
+	z = 3 } # c8
+# c9
+{ print } # c10
+END { # c11
+}
+# c12
+%% args -o-
+%% output
+# top comment
+
+BEGIN {	# c0
+	# c1
+	x = 1	# c2
+	# c3
+	
+	# c4
+	y = 2	# c5
+	# c6
+	
+	# c7
+	z = 3
+}
+
+{
+	print
+}
+# c10
+
+END {	# c11
+}
+
+# c12
+
+%% program
+BEGIN {
+	if (x) # c1
+		y # c2
+	# c3
+	else # c4
+		z # c5
+	# c6
+	if (x) { # c1
+		y # c2
+		# c3
+	} # c4
+	else { # c5
+		z # c6
+	} # c7
+	if (x) # c1
+	# c2
+	{ # c3
+	# c4
+		y
+	}
+	else # c5
+	# c6
+	{ # c7
+	# c8
+		z
+	}
+	# c9
+}
+%% args -o-
+%% output
+BEGIN {
+	if (x) {
+		# c1
+		y	# c2
+		# c3
+	} else {
+		# c4
+		z	# c5
+		# c6
+	}
+	if (x) {	# c1
+		y	# c2
+		# c3
+	} else {	# c5
+		z	# c6
+		# c4
+	}	# c7
+	if (x) {	# c3
+		# c1
+		# c2
+		# c4
+		y
+	} else {	# c7
+		# c5
+		# c6
+		# c8
+		z
+	}
+	# c9
+}
+
+%% program
+BEGIN {
+	while (x) # c1
+	# c2
+		y # c3
+	while (x) # c1
+	{ # c2
+	# c3
+		y # c4
+	} # c5
+	# c6
+	while (x) ; # c7
+	while (x) { } # c8
+	while (x) # c9
+	; # c10
+	while (x) # c11
+	# c12
+	; # c13
+	# c14
+	if (z) { while (x) { } } # c15
+	if (z) { while (x) { } # c16
+	} # c17
+}
+%% args -o-
+%% output
+BEGIN {
+	while (x) {
+		# c1
+		# c2
+		y	# c3
+	}
+	while (x) {
+		# c1
+		# c2
+		# c3
+		y	# c4
+	}	# c5
+	# c6
+	while (x) {
+		# c7
+	}
+	while (x) {
+	}	# c8
+	while (x) {
+		# c9
+		# c10
+	}
+	while (x) {
+		# c11
+		# c12
+		# c13
+		
+		# c14
+	}
+	if (z) {
+		while (x) {
+		}
+	}	# c15
+	if (z) {
+		while (x) {
+		}	# c16
+	}	# c17
+}
+
+%% program
+BEGIN {
+	do # c1
+	# c2
+		x # c3
+	# c4
+	while (y) # c5
+	# c6
+	do { # c1
+		x
+	} while (y) # c2
+	do { x } while (y); # c3
+	do x; while (y); # c4
+	# c5
+	do { x } # c6
+	# c7
+	while (y) # c8
+	do ; while (y) # c9
+	do { } while (z)
+	if (z) { do x; while (y) # c10
+	} # c11
+}
+%% args -o-
+%% output
+BEGIN {
+	do {	# c1
+	# c2
+		x	# c3
+		# c4
+	} while (y)	# c5
+	do {	# c1
+		x
+	} while (y)	# c2
+	do {
+		x
+	} while (y)
+	# c3
+	do {
+		x
+	} while (y)
+	# c4
+	
+	# c5
+	do {
+		x
+	} while (y)	# c8
+	# c6
+	# c7
+	do {
+	} while (y)	# c9
+	do {
+	} while (z)
+	if (z) {
+		do {
+			x
+		} while (y)	# c10
+	}	# c11
+}
+
+%% program
+BEGIN {
+	for (i = 0; i < 2; i++) # c1
+	# c2
+		x # c3
+	for (i = 0; # c1
+	# c2
+		i < 2; # c3
+	# c4
+		i++) { # c5
+		x # c6
+	} # c7
+	# c8
+	for (;;) { # c1
+	} # c2
+	for (;;) { break } # c3
+	for (; # c1
+	;) x
+	for (;; # c1
+	) x
+	for (i = 0;; # c1
+	i++) x
+	if (z) {
+		for (; # c1
+		; # c2
+		) { # c3
+			for (i in a) # c4
+				for (j in b) { # c5
+				x
+				} # c6
+			# c7
+		}
+	}
+	for (i in a) # c1
+	# c2
+	{ # c3
+		x
+	} # c4
+	for (i in a) { x } # c5
+	for (i in a) # c6
+	; # c7
+	for (i in a) { } # c8
+}
+%% args -o-
+%% output
+BEGIN {
+	for (i = 0; i < 2; i++) {	# c1
+	# c2
+		x	# c3
+	}
+	for (i = 0; 	# c1
+	
+	# c2
+		i < 2; 	# c3
+	
+	# c4
+		i++) {	# c5
+		x	# c6
+	}	# c7
+	# c8
+	for (;;) {	# c1
+	}	# c2
+	for (;;) {
+		break
+	}	# c3
+	for (; 	# c1
+		; ) {
+		x
+	}
+	for (; ; 	# c1
+		) {
+		x
+	}
+	for (i = 0; ; 	# c1
+		i++) {
+		x
+	}
+	if (z) {
+		for (; 		# c1
+				; 		# c2
+				) {	# c3
+			for (i in a) {	# c4
+				for (j in b) {	# c5
+					x
+				}
+			}	# c6
+			# c7
+		}
+	}
+	for (i in a) {
+		# c1
+		
+		# c2
+		# c3
+		x
+	}	# c4
+	for (i in a) {
+		x
+	}	# c5
+	for (i in a) {	# c6
+		# c7
+	}
+	for (i in a) {
+	}	# c8
+}
+
+%% program
+BEGIN {
+	switch (x) # c1
+	# c2
+	{ # c3
+	# c4
+	case 1: # c5
+	# c6
+		x # c7
+		# c8
+	case 2:
+	# c9
+	case 3: # c10
+		y; # c11
+		break # c12
+	# c13
+	default: # c14
+		{ z } # c15
+	} # c16
+	# c17
+	switch (x) { }
+	switch (x) { # c1
+	}
+	switch (x) { case /re/: }
+	switch (x) { case "a": for (;;) break # c2
+	case "b": for (;;) { break } # c3
+	default: } # c4
+	x = 1
+}
+%% args -o-
+%% output
+BEGIN {
+	switch (x) {	# c1
+	
+	# c2
+	# c3
+	
+	# c4
+	case 1:	# c5
+		# c6
+		x	# c7
+		# c8
+	case 2:
+		# c9
+	case 3:	# c10
+		y	# c11
+		break	# c12
+		# c13
+	default:	# c14
+		z	# c15
+	}
+	# c16
+	# c17
+	switch (x) {
+	}
+	switch (x) {	# c1
+	}
+	switch (x) {
+	case /re/:
+	}
+	switch (x) {
+	case "a":
+		for (;;) {
+			break	# c2
+		}
+	case "b":
+		for (;;) {
+			break
+		}	# c3
+	default:
+	}
+	# c4
+	x = 1
+}
+
+%% program
+function f() { } # c1
+# c2
+
+function g(a, # c3
+	b, # c4
+	c) # c5
+# c6
+{ # c7
+# c8
+	return a # c9
+} # c10
+
+function h() # c11
+{
+	return
+}
+; # c12
+
+# c13
+function i(x) { for (;;) { x } } # c14
+function j() { for (;;) { x } }
+# c15
+%% args -o-
+%% output
+# c15
+
+function f()
+{
+}
+
+
+# c1
+
+# c2
+# c3
+# c4
+# c5
+
+# c6
+function g(a, b, c)
+{
+	# c7
+	# c8
+	return a	# c9
+}
+
+
+# c10
+# c11
+function h()
+{
+	return
+}
+
+
+# c12
+
+# c13
+function i(x)
+{
+	for (;;) {
+		x
+	}
+}
+
+# c14
+function j()
+{
+	for (;;) {
+		x
+	}
+}
+
+%% program
+/a/ # c1
+# c2
+/b/, # c3
+# c4
+/c/ # c5
+# c6
+/d/ { } # c7
+/e/, /f/ { x } # c8
+# c9
+NR == 1
+# c10
+%% args -o-
+%% output
+# c1
+
+# c2
+/a/ {
+	print
+}
+
+# c3
+
+# c4
+# c5
+
+# c6
+/b/, /c/ {
+	print
+}
+
+/d/ {
+}
+
+# c7
+/e/, /f/ {
+	x
+}
+
+# c8
+
+# c9
+
+# c10
+NR == 1 {
+	print
+}
+
+%% program
+BEGIN { x = 1 }
+@namespace "foo"
+@namespace "bar"
+BEGIN { x = 1 }
+@namespace "awk"
+BEGIN { x = 1 }
+@namespace "bar"
+END { x = 1 }
+@namespace "foo"
+{ x = 1 }
+%% args -o-
+%% output
+BEGIN {
+	x = 1
+}
+
+@namespace "foo"
+
+@namespace "bar"
+
+BEGIN {
+	x = 1
+}
+
+@namespace "awk"
+
+BEGIN {
+	x = 1
+}
+
+@namespace "foo"
+
+{
+	x = 1
+}
+
+@namespace "bar"
+
+END {
+	x = 1
+}
+
+%% program
+function f(n) { return n < 2 ? 1 : n * f(n - 1) }
+BEGIN { print f(5); for (i = 0; i < 3; i++) { if (i == 1) continue; else x++ } }
+BEGIN { while (i-- > 0) switch (i) { case 0: a++; case 1: b++; break; default: c++ } }
+END { if (x) y; else if (z) w; else v; do { q++ } while (q < 4); for (k in ENVIRON) if (k == "HOME") print k; for (;;) break; f(1) }
+%% args -p-
+%% output
+120
+HOME
+	# gawk profile, created DATE
+
+	# BEGIN rule(s)
+
+	BEGIN {
+     1  	print f(5)
+     3  	for (i = 0; i < 3; i++) {
+     3  		if (i == 1) { # 1
+     1  			continue
+     2  		} else {
+     2  			x++
+			}
+		}
+	}
+	BEGIN {
+     3  	while (i-- > 0) {
+     3  		switch (i) {
+     1  		case 0:
+     1  			a++
+     2  		case 1:
+     2  			b++
+     2  			break
+     1  		default:
+     1  			c++
+			}
+		}
+	}
+	# END rule(s)
+
+	END {
+     1  	if (x) { # 1
+     1  		y
+		} else if (z) {
+			w
+		} else {
+			v
+		}
+     4  	do {
+     4  		q++
+		} while (q < 4)
+     6  	for (k in ENVIRON) {
+     6  		if (k == "HOME") { # 1
+     1  			print k
+			}
+		}
+     1  	for (;;) {
+     1  		break
+		}
+     1  	f(1)
+	}
+
+	# Functions, listed alphabetically
+
+     6  function f(n)
+	{
+     6  	return (n < 2 ? 1 : n * f(n - 1))
+	}
+
+%% program
+/a/, /b/ { n++ }
+/c/
+{ m++ }
+NR == 2 { next }
+{ l++ }
+$1 == "a" { nextfile }
+END { print n, m, l }
+function unused() { x }
+%% args -p-
+%% input
+a
+b
+c
+a
+%% output
+1 1 1
+	# gawk profile, created DATE
+
+	# Rule(s)
+
+     1  /a/, /b/ { # 1
+     1  	n++
+	}
+
+     1  /c/ {
+		print
+	}
+
+     1  {
+     1  	m++
+	}
+
+     1  NR == 2 {
+		next
+	}
+
+     1  {
+     1  	l++
+	}
+
+     1  $1 == "a" { # 1
+     1  	nextfile
+	}
+	# END rule(s)
+
+	END {
+     1  	print n, m, l
+	}
+
+	# Functions, listed alphabetically
+
+	function unused()
+	{
+		x
+	}
+
+%% program
+@namespace "foo"
+BEGIN { x = 1; awk::y = 2 }
+function f() { print }
+@namespace "bar"
+END { foo::f() }
+@namespace "awk"
+BEGINFILE { a } ENDFILE { b }
+%% args -p-
+%% output
+
+	# gawk profile, created DATE
+
+	@namespace "foo"
+	# BEGIN rule(s)
+
+	BEGIN {
+     1  	x = 1
+     1  	awk::y = 2
+	}
+
+	@namespace "awk"
+	# BEGINFILE rule(s)
+
+	BEGINFILE {
+     1  	a
+	}
+	# ENDFILE rule(s)
+
+	ENDFILE {
+     1  	b
+	}
+
+	@namespace "bar"
+	# END rule(s)
+
+	END {
+     1  	foo::f()
+	}
+
+	# Functions, listed alphabetically
+
+	@namespace "foo"
+
+     1  function f()
+	{
+     1  	print
+	}
+
+%% program
+BEGIN { for (i = 0; i < 10; i++) a[i]; for (i in a) delete a[i]; print length(a); exit 3 }
+END { print "end" }
+%% args -p-
+%% output
+0
+end
+	# gawk profile, created DATE
+
+	# BEGIN rule(s)
+
+	BEGIN {
+    10  	for (i = 0; i < 10; i++) {
+    10  		a[i]
+		}
+    10  	for (i in a) {
+    10  		delete a[i]
+		}
+     1  	print length(a)
+     1  	exit 3
+	}
+	# END rule(s)
+
+	END {
+     1  	print "end"
+	}
+%% status 3
+
+%% program
+BEGIN { if (x) { x-- } if (!x) { y } while (x) { x--; if (x == 1) break } do x++; while (x < 5) }
+%% args -p- -v x=3
+%% output
+	# gawk profile, created DATE
+
+	# BEGIN rule(s)
+
+	BEGIN {
+     1  	if (x) { # 1
+     1  		x--
+		}
+     1  	if (! x) {
+			y
+		}
+     1  	while (x) {
+     1  		x--
+     1  		if (x == 1) { # 1
+     1  			break
+			}
+		}
+     4  	do {
+     4  		x++
+		} while (x < 5)
+	}
+
+%% program
+# comments are dropped # here
+BEGIN { x = 1 # c1
+	# c2
+	y = 2 } # c3
+%% args -p-
+%% output
+	# gawk profile, created DATE
+
+	# BEGIN rule(s)
+
+	BEGIN {
+     1  	x = 1
+     1  	y = 2
+	}
+
+%% program
+BEGIN { x; switch (y) { case 1: z; w = 1; v # c
+ } }
+function g() { h() }
+%% args --lint -o-
+%% output
+awk: cmd. line:1: warning: `switch' is a gawk extension
+awk: cmd. line:1: warning: statement has no effect
+awk: cmd. line:1: warning: `case' is a gawk extension
+awk: cmd. line:1: warning: statement has no effect
+awk: warning: function `g' defined but never called directly
+awk: warning: function `h' called but never defined
+BEGIN {
+	x
+	switch (y) {
+	case 1:
+		z
+		w = 1
+		v	# c
+	}
+}
+
+function g()
+{
+	h()
+}
+
+%% program
+BEGIN { x = 2 ^ 3; x ^= 2; print x > "/dev/stdout" }
+%% args -o- --posix
+%% output
+BEGIN {
+	x = 2 ^ 3
+	x ^= 2
+	print(x) > "/dev/stdout"
+}
+
+%% program
+BEGIN { x = 123456789012345678901234567890; y = 1e400; z = 0x1F; w = 011; v = 1.50; u = .5; t = 5.; s = -0 }
+%% args -o- -M
+%% output
+BEGIN {
+	x = 123456789012345678901234567890
+	y = 1e400
+	z = 0x1F
+	w = 011
+	v = 1.50
+	u = .5
+	t = 5.
+	s = -0
+}
+
+%% program
+BEGIN { x = 0x1F; y = length; z = gensub }
+%% args -o- -c
+%% output
+BEGIN {
+	x = 0 x1F
+	y = length($0)
+	z = gensub
+}
+
+%% program
+BEGIN { while (("echo a; echo b" | getline line) > 0) { n++; print line } getline; getline x < "/nonexistent" }
+%% args -p-
+%% output
+a
+b
+	# gawk profile, created DATE
+
+	# BEGIN rule(s)
+
+	BEGIN {
+     2  	while (("echo a; echo b" | getline line) > 0) {
+     2  		n++
+     2  		print line
+		}
+     1  	getline
+     1  	getline x < "/nonexistent"
+	}
+
+%% program
+BEGIN { x = 1 } ; BEGIN { y = 1 }
+;
+BEGIN { z = 1 };;
+%% args -o-
+%% output
+awk: cmd. line:3: each rule must have a pattern or an action part
+%% status 1
+
+%% program
+BEGIN { x = 1 }
+
+;
+
+BEGIN { y = 1 }
+%% args -o-
+%% output
+BEGIN {
+	x = 1
+}
+
+BEGIN {
+	y = 1
+}
+
+%% program
+@load "filefuncs" # c1
+# c2
+@load "nonexistent"
+BEGIN { stat("x", y) } # c3
+%% args -o-
+%% output
+@load "filefuncs"	# c1
+# c2
+@load "nonexistent"
+
+BEGIN {
+	stat("x", y)
+}
+# c3
+
+%% program
+@include "nonexistent"
+BEGIN { x }
+%% args -o-
+%% output
+awk: cmd. line:1: error: cannot open source file `nonexistent' for reading: No such file or directory
+%% status 1
+
+%% program
+BEGIN { x }
+%% args -o- -f prog1.awk
+%% output
+# first of prog1
+# second
+# d
+
+# last of prog1
+
+function p1(a)
+{
+	# c
+	return a
+}
+
+%% program
+BEGIN { x } # c1
+%% args -o- -i prog1.awk
+%% output
+# first of prog1
+# second
+# d
+
+# last of prog1
+
+BEGIN {
+	x
+}
+# c1
+
+# Included files (-i and/or @include)
+
+# @include "prog1.awk"
+
+function p1(a)
+{
+	# c
+	return a
+}
+
+%% program
+@include "prog1.awk" # c1
+# c2
+BEGIN { x }
+@include "prog2.awk"; # c3
+# c4
+@include "prog1.awk" # c5
+END { y }
+%% args -o-
+%% output
+# c3
+# c4
+# d
+
+# last of prog1
+
+BEGIN {
+	x
+}
+
+BEGIN {
+	p1(3)
+}
+# e
+
+# f
+
+END {
+	y
+}
+
+# Included files (-i and/or @include)
+
+# @include "prog1.awk"	# c1
+
+# first of prog1
+# second
+# @include "prog2.awk"
+
+function p1(a)
+{
+	# c
+	return a
+}
+
+%% program
+@include "prog1.awk"
+@load "ordchr"
+BEGIN { print ord("a") }
+%% args -p-
+%% output
+97
+	# gawk profile, created DATE
+
+	# Loaded extensions (-l and/or @load)
+
+	@load "ordchr"
+	# BEGIN rule(s)
+
+	BEGIN {
+     1  	print ord("a")
+	}
+
+	# Functions, listed alphabetically
+
+	function p1(a)
+	{
+		return a
+	}
+

@@ -1,0 +1,1043 @@
+# The language, topic by topic.
+# The output is that of GNU Awk 5.3.2, standard output and error together.
+
+%% program
+{ print NF; for (i = 1; i <= NF; i++) printf "[%s]", $i; print "" }
+%% input
+  leading and   trailing  
+%% output
+3
+[leading][and][trailing]
+
+%% program
+{ print NF ":" $2 ":" $3 ":" $4 }
+%% args -Ft
+%% input
+a b	c d		e
+%% output
+1:::
+
+%% program
+{ print $2, NF }
+%% args '-F|'
+%% input
+a|b|c
+%% output
+b 3
+
+%% program
+{ print $1 + $2 + $3, NF }
+%% args -F.
+%% input
+1.2.3
+%% output
+6 3
+
+%% program
+{ print NF, $1 }
+%% args -Ft
+%% input
+atbtc	d
+%% output
+3 a
+
+%% program
+{ $1 = $1; print }
+%% args '-F[0-9]+'
+%% input
+a1b22c333d
+%% output
+a b c d
+
+%% program
+{ print $1 $3 }
+%% args '-F\\'
+%% input
+a\b\c
+%% output
+ac
+
+%% program
+{ print $2 }
+%% args '-F^'
+%% input
+a^b^c
+%% output
+b
+
+%% program
+BEGIN { FS = "," } { print $1; FS = ":" } END { print $0, FS }
+%% input
+a:b,c
+d:e,f
+%% output
+a:b
+d
+d:e,f :
+
+%% program
+{ $5 = "x"; print; print NF; NF = 2; print; $0 = "p q r"; print $3, NF }
+%% input
+a b c
+d e f
+%% output
+a b c  x
+5
+a b
+r 3
+d e f  x
+5
+d e
+r 3
+
+%% program
+{ OFS = "-"; print; $1 = $1; print; OFS = ":"; print $0; $2 = $2; print }
+%% input
+a b c
+%% output
+a b c
+a-b-c
+a-b-c
+a:b:c
+
+%% program
+{ $(1 + 1) = $1 + $3; print $2; $NF++; print; print $NF--, $NF; print -$1, !$2, $1^2 }
+%% input
+1 2 3
+%% output
+4
+1 4 4
+4 3
+-1 0 1
+
+%% program
+{ i = 1; print $i++; print i; print $++i; print i; print $i--; print $NF - 1, $(NF - 1) }
+%% input
+3 7 9
+%% output
+3
+1
+7
+2
+7
+8 6
+
+%% program
+{ print $-1 }
+%% input
+a b
+%% output
+awk: cmd. line:1: (FILENAME=- FNR=1) fatal: attempt to access field -1
+%% status 2
+
+%% program
+{ $(-1) = 2 }
+%% input
+a b
+%% output
+awk: cmd. line:1: (FILENAME=- FNR=1) fatal: attempt to access field -1
+%% status 2
+
+%% program
+BEGIN { RS = "" } { print NR ": " $1 "|" $NF "|" NF; print $0 }
+%% input
+
+
+line one
+line two
+
+
+
+para 2
+end
+
+%% output
+1: line|two|4
+line one
+line two
+2: para|end|3
+para 2
+end
+
+%% program
+BEGIN { RS = ""; FS = ":" } { for (i = 1; i <= NF; i++) print i, $i }
+%% input
+a:b
+c:d
+
+e:f
+%% output
+1 a
+2 b
+3 c
+4 d
+1 e
+2 f
+
+%% program
+BEGIN { RS = "\n\n+" } { print NR "[" $0 "]"; printf "<%s>\n", RT }
+%% input
+a
+b
+
+
+c
+%% output
+1[a
+b]
+<
+
+
+>
+2[c
+]
+<>
+
+%% program
+BEGIN { RS = "x" } { print NR, $0 } END { print NR, length(RT) }
+%% input
+1x2x3
+%% output
+1 1
+2 2
+3 3
+
+3 0
+
+%% program
+BEGIN { RS = "[0-9]+" } { print $0, RT }
+%% input "a1b22c333"
+%% output
+a 1
+b 22
+c 333
+
+%% program
+BEGIN { RS = "a|b"; IGNORECASE = 1 } { printf "%s(%s)", $0, RT } END { print "" }
+%% input "1a2B3b4"
+%% output
+1(a)2(B)3(b)4()
+
+%% program
+BEGIN { FIELDWIDTHS = "1 2:3 *" } { print $1 "|" $2 "|" $3 "|" NF }
+%% input
+one two three
+%% output
+o| tw|o three|3
+
+%% program
+BEGIN { FIELDWIDTHS = "2 2 2" } { print NF, $3; $2 = "xx"; print }
+%% input
+12345
+%% output
+3 5
+12 xx 5
+
+%% program
+BEGIN { FPAT = "([^,]*)|(\"[^\"]*\")" } { print NF; for (i = 1; i <= NF; i++) print i ":" $i }
+%% input
+aa,"b b,c",,d
+%% output
+4
+1:aa
+2:"b b,c"
+3:
+4:d
+
+%% program
+{ print NR ": " NF; for (i = 1; i <= NF; i++) print "  <" $i ">" }
+%% args --csv
+%% input
+a,"b ""q"" b",c
+"multi
+line",2
+,,
+%% output
+1: 3
+  <a>
+  <b "q" b>
+  <c>
+2: 2
+  <multi
+line>
+  <2>
+3: 3
+  <>
+  <>
+  <>
+
+%% program
+BEGIN { print 1 " " 2, 1 + 2 " " 3, -1 " " -2, 2 * 3 4, 1 - 1 " x" }
+%% output
+1 2 3 3 -1-2 64 0 x
+
+%% program
+BEGIN { print 2 ^ 3 ^ 2, -2 ^ 2, 2 ** -1, 10 % 3, -10 % 3, 10 % -3, 5.5 % 2, 7 / 2 }
+%% output
+512 -4 0.5 1 -1 1 1.5 3.5
+
+%% program
+BEGIN { x = 5; print x++ + ++x, x, x-- - --x, x; y = x; y += y -= 3; print y }
+%% output
+12 7 2 5
+4
+
+%% program
+BEGIN { a = b = c = 4; a += 2; b *= 3; c /= 8; d ^= 2; e = 7; e %= 4; print a, b, c, d, e; f = 2; f **= 5; print f }
+%% output
+6 12 0.5 0 3
+32
+
+%% program
+BEGIN { print 1 < 2, 2 < 1, "a" < "b", "10" < "9", 10 < 9, "abc" < 1, 1 == 1.0, "1" == 1, "1.0" == 1, "a" == "a " }
+%% output
+1 0 1 1 0 0 1 1 0 0
+
+%% program
+{ print ($1 > $2), ($1 == $3), ($4 > $1), ($5 == 16), ($6 == 5), ($7 == .5); print $5 + 0, $6 + 0, $7 + 0 }
+%% input
+10 9 1e1 abc 0x10 +5 .5. " 10 "
+%% output
+1 1 1 0 1 0
+0 5 0.5
+
+%% program
+BEGIN { print !0, !1, !"", !"a", !x, !"0", !0 + 1, 1 - !1; print 1 && 0, 1 || 0, 0 || 0, "a" && "b", !x && !y }
+%% output
+1 0 1 0 1 0 2 1
+0 1 0 1 1
+
+%% program
+BEGIN { x["a"]; print ("a" in x), ("b" in x), !("a" in x); if (!("c" in x)) print "no c"; print length(x) }
+%% output
+1 0 0
+no c
+1
+
+%% program
+BEGIN { print 1 ? "yes" : "no", 0 ? "a" : 0 ? "b" : "c", (1 ? 2 : 3) + 1; x = 1 ? y = 5 : 6; print x, y }
+%% output
+yes c 3
+5 5
+
+%% program
+BEGIN { print length("abc") length("de"), length "x"; $0 = "hello"; print length, length() }
+%% output
+32 0x
+5 5
+
+%% program
+BEGIN { $0 = "3 4"; print $1 * $2, $1 $2, $1 - $2, $1 -$2, $1 " " -$2 }
+%% output
+12 34 -1 -1 3-4
+
+%% program
+BEGIN { print 1==1, (2 > 1) (3 > 1); print (1, 2) in a; a[1, 2]; print ((1, 2) in a) }
+%% output
+1 11
+0
+1
+
+%% program
+BEGIN { if (/x/) print "m"; else print "n"; $0 = "axb"; if (/x/) print "m"; z = /b$/; print z, !/q/, /a/ + /b/ }
+%% output
+n
+m
+1 1 2
+
+%% program
+BEGIN { r = "^a.c$"; print "abc" ~ r, "abcd" ~ r, "abc" ~ "b", "a.c" ~ "a\\.c", "abc" ~ "a\.c", "a+b" ~ /a\+b/ }
+%% output
+awk: cmd. line:1: warning: escape sequence `\.' treated as plain `.'
+1 0 1 1 1 1
+
+%% program
+BEGIN { print "a\tb\\n\"q\"\/\101\x41"; print "\e[0m" == "\033[0m", "\u03b1" }
+%% output
+awk: cmd. line:1: warning: escape sequence `\/' treated as plain `/'
+awk: cmd. line:1: warning: escape sequence `\e' treated as plain `e'
+a	b\n"q"/AA
+0 α
+
+%% program
+BEGIN { print 0x10, 011, 1e3, .5, 5., 1.5e-3, 100000 * 100000, 2^53, 2^53 + 1, 1e15, 1e16, 1e17, 123456789012345678 }
+%% output
+16 9 1000 0.5 5 0.0015 10000000000 9007199254740992 9007199254740992 1000000000000000 10000000000000000 100000000000000000 123456789012345680
+
+%% program
+BEGIN { print 0.1, 1/3, 1e-5, 123456.789, 1234567.89, 0.000001234, 1e100, -0.0, 3.0, 1e6, 1e5 + 0.5 }
+%% output
+0.1 0.333333 1e-05 123457 1.23457e+06 1.234e-06 10000000000000000159028911097599180468360808563945281389781327557747838772170381060813469985856815104 0 3 1000000 100000
+
+%% program
+BEGIN { OFMT = "%.2f"; x = 3.14159; print x, x ""; CONVFMT = "%.3f"; print x, x "", 42 "", 1e20 ""; a[x] = 1; for (k in a) print k }
+%% output
+3.14 3.14159
+3.14 3.142 42 100000000000000000000
+3.142
+
+%% program
+BEGIN { print log(-1), -log(-1), log(0), -log(0), int("inf"), int("nan"), "inf" + 0, "+inf" + 0, "-nan" + 0, "0x" + 0 }
+%% output
+awk: cmd. line:1: warning: log: received negative argument -1
+awk: cmd. line:1: warning: log: received negative argument -1
+-nan +nan -inf +inf 0 0 0 +inf -nan 0
+
+%% program
+BEGIN { print int(3.9), int(-3.9), int("4x"), int(""), sqrt(16), exp(0), sin(0), cos(0), atan2(0, -1), exp(1000) }
+%% output
+awk: cmd. line:1: warning: exp: argument 1000 is out of range
+3 -3 4 0 4 1 0 1 3.14159 +inf
+
+%% program
+BEGIN { print index("foobar", "bar"), index("foo", ""), index("", "a"), index("αβγ", "γ") }
+%% output
+4 1 0 3
+
+%% program
+BEGIN { s = "hello"; print substr(s, 2, 3), substr(s, 0), substr(s, -1, 3), substr(s, 4, 100), substr(s, 10), substr(s, 1.5, 1.5), substr(s, 2, 0) "|" }
+%% output
+ell hello hel lo  h |
+
+%% program
+BEGIN { print toupper("abc αβγ ø"), tolower("ABC ΑΒΓ Ø"), length("αβγ"), substr("αβγδ", 2, 2) }
+%% output
+ABC ΑΒΓ Ø abc αβγ ø 3 βγ
+
+%% program
+BEGIN { s = "aaa"; print gsub(/a/, "b", s), s; s = "aaa"; print sub(/a/, "b", s), s; s = "abc"; gsub(//, "-", s); print s; s = "abc"; gsub(/x*/, "-", s); print s }
+%% output
+3 bbb
+1 baa
+-a-b-c-
+-a-b-c-
+
+%% program
+BEGIN { s = "abc abc"; gsub(/b/, "[&]", s); print s; s = "abc"; gsub(/b/, "\\&", s); print s; s = "abc"; gsub(/b/, "\\\\&", s); print s; s = "abc"; gsub("b", "\\\\\\&", s); print s }
+%% output
+a[b]c a[b]c
+a&c
+a\bc
+a\&c
+
+%% program
+BEGIN { s = "foo.bar"; gsub(".", "x", s); print s; s = "foo.bar"; gsub("\\.", "x", s); print s; s = "a^b"; gsub(/\^/, "", s); print s; s = "aXbX"; gsub(/X$/, "", s); print s }
+%% output
+xxxxxxx
+fooxbar
+ab
+aXb
+
+%% program
+{ gsub(/foo/, "x"); print; print $1, NF; sub("x", "y z", $1); print; print NF; $0 = $0; print NF }
+%% input
+foo bar foo
+%% output
+x bar x
+x 3
+y z bar x
+3
+4
+
+%% program
+BEGIN { print gensub(/a/, "x", 1, "banana"), gensub(/a/, "x", 2, "banana"), gensub(/a/, "x", "g", "banana"), gensub(/(a)(n)/, "\\2\\1", "g", "banana"), gensub(/n/, "<\\0>", "G", "banana"), gensub(/n/, "<&>", 1, "banana") }
+%% output
+bxnana banxna bxnxnx bnanaa ba<n>a<n>a ba<n>ana
+
+%% program
+BEGIN { print match("foobar", /o+/), RSTART, RLENGTH; print match("foobar", "z"), RSTART, RLENGTH; print match("key=value", /([a-z]+)=([a-z]+)/, m), m[0], m[1], m[2], m[1, "start"], m[2, "length"] }
+%% output
+2 2 2
+0 0 -1
+1 key=value key value 1 5
+
+%% program
+BEGIN { n = split("a:b:c", a, ":"); print n, a[1], a[3]; n = split("", a); print n, length(a); n = split("  a  b  ", a); print n, a[1]; n = split("a1b2c", a, /[0-9]/, s); print n, a[2], s[1], s[2]; n = split("abc", a, ""); print n, a[3] }
+%% output
+3 a c
+0 0
+2 a
+3 b 1 2
+3 c
+
+%% program
+BEGIN { n = split("  a b ", a, / /, s); for (i = 1; i <= n; i++) printf "[%s]", a[i]; print n; n = split(" a  b ", a, " ", s); print n, "<" s[0] ">", "<" s[1] ">", "<" s[2] ">" }
+%% output
+[][][a][b][]5
+2 < > <  > < >
+
+%% program
+BEGIN { n = patsplit("one 12 two 345", a, /[0-9]+/, s); print n, a[1], a[2], "<" s[0] ">", "<" s[1] ">", "<" s[2] ">" }
+%% output
+2 12 345 <one > < two > <>
+
+%% program
+BEGIN { printf "%d|%5d|%-5d|%05d|%+d|% d|%i\n", 42, 42, 42, 42, 42, 42, "42abc"; printf "%s|%5s|%-5s|%.2s|%5.1s|\n", "abc", "abc", "abc", "abc", "abc" }
+%% output
+42|   42|42   |00042|+42| 42|42
+abc|  abc|abc  |ab|    a|
+
+%% program
+BEGIN { printf "%f|%.2f|%10.3f|%-10.1f|%e|%E|%g|%G|%#g\n", 3.14159, 3.14159, 3.14159, 3.14159, 31415.9, 31415.9, 0.00001, 1e10, 2 }
+%% output
+3.141590|3.14|     3.142|3.1       |3.141590e+04|3.141590E+04|1e-05|1E+10|2.00000
+
+%% program
+BEGIN { printf "%x|%X|%#x|%o|%#o|%u|%c|%c|%c|%5c|%%|%5%|\n", 255, 255, 255, 8, 8, -1, 65, "hello", 945, "x" }
+%% output
+ff|FF|0xff|10|010|18446744073709551615|A|h|α|    x|%|%|
+
+%% program
+BEGIN { printf "%*d|%-*d|%.*f|%*.*f\n", 5, 42, 5, 42, 2, 3.14159, 8, 3, 2.71828; printf "%2$s %1$s\n", "world", "hello"; printf "%s %s %s\n", "only", "two" }
+%% output
+   42|42   |3.14|   2.718
+hello world
+awk: cmd. line:1: fatal: not enough arguments to satisfy format string
+	`%s %s %s
+'
+	       ^ ran out for this one
+%% status 2
+
+%% program
+BEGIN { printf "%d %d %d %s\n", 2^31, 2^53, 2^64, 2^64; printf "%d %x\n", -2^40, 2^40; printf "%d %i\n", "0x1A", 1e18; printf "%.0f %.10g\n", 2.5, 1/3 }
+%% output
+2147483648 9007199254740992 18446744073709551616 18446744073709551616
+-1099511627776 10000000000
+0 1000000000000000000
+2 0.3333333333
+
+%% program
+BEGIN { printf "no newline"; printf "\n%s\n", "a" "b"; printf("%s-%s\n", 1, 2); x = sprintf("%03d", 7); print x, sprintf("plain"), sprintf("%c%c", 72, 105) }
+%% output
+no newline
+ab
+1-2
+007 plain Hi
+
+%% program
+BEGIN { a["x"] = 1; a["y"] = 2; delete a["x"]; print length(a); for (k in a) print k; delete a; print length(a); a[1]; print length(a) }
+%% output
+1
+y
+0
+1
+
+%% program
+BEGIN { SUBSEP = ":"; a["p", "q"] = 1; for (k in a) { print k; split(k, z, SUBSEP); print z[1], z[2] } if (("p", "q") in a) print "in" }
+%% output
+p:q
+p q
+in
+
+%% program
+BEGIN { a[1][2] = 3; a[1][3]["x"] = 4; a[2] = 5; print isarray(a[1]), isarray(a[2]), length(a[1]), a[1][3]["x"]; for (i in a) if (isarray(a[i])) for (j in a[i]) n++; print n; delete a[1]; print length(a) }
+%% output
+1 0 2 4
+2
+1
+
+%% program
+function f(x, y) { x = 5; y["k"] = 6 } BEGIN { v = 1; f(v, arr); print v, arr["k"]; f(v); print "ok" }
+%% output
+1 6
+ok
+
+%% program
+function g(a) { return a[1]++ } BEGIN { g(z); g(z); print z[1]; print g(z) + g(z) } function h(n) { if (n) return n + h(n - 1); return 0 }
+END { print h(10) }
+%% output
+2
+5
+55
+
+%% program
+function f(n,  loc) { loc[n] = n; if (n > 0) f(n - 1); return length(loc) } BEGIN { print f(5); print f(0) }
+%% output
+1
+1
+
+%% program
+function noret() { } BEGIN { x = noret(); print "[" x "]", x + 0, length(x) }
+%% output
+[] 0 0
+
+%% program
+function cmp(i1, v1, i2, v2) { return v2 - v1 } BEGIN { a["a"] = 3; a["b"] = 10; a["c"] = 1; n = asort(a, b, "cmp"); for (i = 1; i <= n; i++) print b[i]; PROCINFO["sorted_in"] = "cmp"; for (k in a) print k, a[k] }
+%% output
+10
+3
+1
+b 10
+a 3
+c 1
+
+%% program
+BEGIN { a[1] = "x"; a[2] = 10; a[3] = 9; a[4] = "Y"; n = asort(a, b); for (i = 1; i <= n; i++) printf "%s ", b[i]; print ""; n = asorti(a, c); for (i = 1; i <= n; i++) printf "%s ", c[i]; print ""; n = asort(a, b, "@val_num_desc"); for (i = 1; i <= n; i++) printf "%s ", b[i]; print "" }
+%% output
+9 10 Y x 
+1 2 3 4 
+10 9 x Y 
+
+%% program
+BEGIN { a["b"] = 1; a["a"] = 2; a[10] = 3; a[9] = 4; n = split("@ind_str_asc @ind_str_desc @ind_num_asc @ind_num_desc @val_num_asc @val_num_desc @val_type_asc @val_str_desc", o, " "); for (i = 1; i <= n; i++) { PROCINFO["sorted_in"] = o[i]; printf "%s:", o[i]; for (k in a) printf " %s", k; print "" } }
+%% output
+@ind_str_asc: 10 9 a b
+@ind_str_desc: b a 9 10
+@ind_num_asc: a b 9 10
+@ind_num_desc: 10 9 b a
+@val_num_asc: b a 10 9
+@val_num_desc: 9 10 a b
+@val_type_asc: b a 10 9
+@val_str_desc: 9 10 a b
+
+%% program
+NR == 1, NR == 2 { print "r1", $0 } /b/, /nomatch/ { print "r2", $0 } NR == 3, NR == 3 { print "r3", $0 }
+%% input
+a
+b
+c
+d
+%% output
+r1 a
+r1 b
+r2 b
+r2 c
+r3 c
+r2 d
+
+%% program
+function f() { if ($1 == 2) next; print "f", $1 } { f(); print "after", $1 } END { print NR }
+%% input
+1
+2
+3
+%% output
+f 1
+after 1
+f 3
+after 3
+3
+
+%% program
+{ exit 3 } END { print "end"; exit } 
+%% input
+x
+%% output
+end
+%% status 3
+
+%% program
+BEGIN { exit 5; print "no" } END { print "end still runs" }
+%% output
+end still runs
+%% status 5
+
+%% program
+BEGIN { exit } END { print "x"; exit 1 + 1 }
+%% output
+x
+%% status 2
+
+%% program
+FNR == 2 { nextfile } { print FILENAME, FNR, $0 }
+%% files f1 f2
+%% output
+f1 1 alpha 10 red
+f2 1 a:b:c
+
+%% program
+BEGINFILE { if (ERRNO) { print "skip", FILENAME, ERRNO; nextfile } print "begin", FILENAME } ENDFILE { print "end", FILENAME, FNR }
+%% files f1 nofile f2
+%% output
+begin f1
+end f1 6
+skip nofile No such file or directory
+begin f2
+end f2 3
+
+%% program
+{ if (FNR == 1) print FILENAME, x } END { print x }
+%% files f1 x=5 f2 x=7
+%% output
+f1 
+f2 5
+7
+
+%% program
+BEGIN { while ((getline line < "f1") > 0) n++; print n, NR, close("f1"), close("f1"); print (getline line < "nofile"), ERRNO }
+%% output
+6 0 0 -1
+-1 No such file or directory
+
+%% program
+NR == 1 { getline; print $0, NR; getline x; print x, $0, NR } END { print NR, $0 }
+%% input
+l1
+l2
+l3
+l4
+%% output
+l2 2
+l3 l2 3
+4 l4
+
+%% program
+BEGIN { while (("echo a b; echo c" | getline) > 0) print $1, NF, NR; "echo z" | getline v; print v, NR }
+%% output
+a 2 0
+c 1 0
+z 0
+
+%% program
+BEGIN { print "x" > "/dev/stdout"; print "y" | "cat"; close("cat"); print "z" > "/dev/fd/1"; printf "%s\n", "w" >> "/dev/stdout" }
+%% output
+x
+y
+z
+w
+
+%% program
+BEGIN { f = "tmp.out"; print "one" > f; print "two" > f; close(f); print "three" >> f; close(f); while ((getline l < f) > 0) print l; system("rm " f); print (getline l < f) }
+%% output
+one
+two
+three
+0
+
+%% program
+BEGIN { print length(ENVIRON["HOME"]) > 0, ENVIRON["nosuchvar"] "" == "", ARGC, ARGV[0], ARGV[1] }
+%% output
+awk: cmd. line:1: BEGIN { print length(ENVIRON["HOME"]) > 0, ENVIRON["nosuchvar"] "" == "", ARGC, ARGV[0], ARGV[1] }
+awk: cmd. line:1:                                          ^ syntax error
+%% status 1
+
+%% program
+BEGIN { ARGV[1] = ""; ARGV[ARGC++] = "f1" } { n++ } END { print n, FILENAME }
+%% files f1 '' f2
+%% output
+9 f1
+
+%% program
+BEGIN { ARGV[1] = "v=3"; print ARGC }
+END { print v, NR }
+%% files f1
+%% input
+only line
+%% output
+2
+3 1
+
+%% program
+BEGIN { i = 5; switch (i) { case 1: print "one"; case 5: print "five"; case "x": print "fall"; break; default: print "d" } switch ("abc") { case /^a/: print "re"; break; case "abc": print "str" } switch (9) { default: print "def"; case 1: print "one" } }
+%% output
+five
+fall
+re
+def
+one
+
+%% program
+BEGIN { do { n++; if (n == 3) continue; if (n > 5) break } while (n < 10); print n; for (;;) { if (++m > 3) break }; print m; while (k++ < 3); print k; for (i in none) print "never" }
+%% output
+6
+4
+4
+
+%% program
+BEGIN { print typeof(1), typeof("a"), typeof(x), typeof(/a/), typeof(@/a/), typeof(a[1]), typeof(a), typeof($1), typeof(mkbool(1)); x; y[1]; print typeof(x), typeof(y[1]), typeof(PROCINFO) }
+%% output
+number string untyped number regexp untyped array unassigned number|bool
+unassigned untyped array
+
+%% program
+BEGIN { f = "length"; print @f("abcd"); g = "mine"; print @g(3, 4); r = @/b+/; print "abbbc" ~ r, match("abbbc", r), RLENGTH } function mine(a, b) { return a * b }
+%% output
+4
+12
+1 2 3
+
+%% program
+@namespace "foo"
+function bar(x) { return x * 2 }
+BEGIN { v = 3; print bar(v), awk::NR; print foo::v }
+@namespace "awk"
+BEGIN { print foo::bar(4), foo::v, v "" == "" }
+%% output
+6 0
+3
+8 3 1
+
+%% program
+BEGIN { print and(12, 10), or(12, 10), xor(12, 10), lshift(3, 2), rshift(12, 2), compl(0), strtonum("0x1f"), strtonum("017"), strtonum("12abc"), strtonum(" 0x10") }
+%% output
+8 14 6 12 3 9007199254740991 31 15 12 0
+
+%% program
+BEGIN { print strftime("%Y-%m-%d %H:%M:%S", 86400 * 365, 1), mktime("1970 1 2 0 0 0", 1), mktime("bad"), strftime("%a %b %e %j %U %W %u %w %y %C %G %V %%", 1e9, 1), strftime("%F %T %D %R %r %p %I", 1e9, 1) }
+%% output
+1971-01-01 00:00:00 86400 -1 Sun Sep  9 252 36 36 7 0 01 20 2001 36 % 2001-09-09 01:46:40 09/09/01 01:46 01:46:40 AM AM 01
+
+%% program
+BEGIN { print length(12345), length(1/4), 1 "" + 1, "3x" * "2y", +"5", -"-5", "a" + 1; print 1e3 "", 0.1 + 0.2 "", 1e300 * 1e300 "", 017 "", 1.10 "" }
+%% output
+5 4 11 6 5 5 1
+1000 0.3 +inf 15 1.1
+
+%% program
+BEGIN { a = "10"; b = 9; print a < b, a + 0 < b, a "" < b ""; c = "abc"; print c > 5, c < "abd"; print (x < 1), (x == 0), (x == "") }
+%% output
+awk: cmd. line:1: BEGIN { a = "10"; b = 9; print a < b, a + 0 < b, a "" < b ""; c = "abc"; print c > 5, c < "abd"; print (x < 1), (x == 0), (x == "") }
+awk: cmd. line:1:                                                                                     ^ syntax error
+%% status 1
+
+%% program
+$1 > 9 { print "big", $0 } $1 > "9" { print "string", $0 } $2 ~ "^p" { print "p" } !($1 % 2) { print "even" }
+%% input
+5 apples
+12 pears
+%% output
+big 12 pears
+p
+even
+
+%% program
+BEGIN { print a + 1, b, c, "[" d "]", length(c) }
+%% args -v a=1 -v b=string -v c=atb -v d=
+%% output
+2 string atb [] 3
+
+%% program
+BEGIN { print n + 0, h + 0, e + 0, n == 10, e == 100, h == 17 }
+%% args -v n=010 -v h=0x11 -v e=1e2
+%% output
+10 0 100 1 1 0
+
+%% program
+{ print $1 + 0, $2 + 0, $3 + 0, $1 == 17 }
+%% args -n
+%% input
+0x11 011 9
+%% output
+17 9 9 1
+
+%% program
+BEGIN { print length("abc"), "a|b" ~ "a\\|b"; x = "\x41"; print x; print toupper("q") }
+%% args --traditional
+%% output
+3 1
+A
+Q
+
+%% program
+{ print $1, 2 ^ 3, substr("hello", 2, 3), length($0) }
+%% args --posix
+%% input
+a b
+%% output
+a 8 ell 3
+
+%% program
+BEGIN { gensub(/a/, "b", "g", "a") }
+%% args --posix
+%% output
+awk: cmd. line:1: warning: regexp constant for parameter #1 yields boolean value
+awk: cmd. line:1: fatal: function `gensub' not defined
+%% status 2
+
+%% program
+BEGIN { print "aaa" ~ /^a{3}$/, "aa" ~ /^a{3}$/, "a{3}" ~ /a\{3}/ }
+%% args --re-interval
+%% output
+1 0 1
+
+%% program
+BEGIN { print "ab" ~ /^(a|b)+$/, "a.b" ~ /a[.]b/, "a]b" ~ /[]]/, "a-b" ~ /[a-]/, "x" ~ /[^a-w]/, "A" ~ /[[:upper:]]/, "ø" ~ /^.$/, "tab\there" ~ /[[:space:]]h/, "foo bar" ~ /\<bar\>/, "foobar" ~ /\Bbar/, "ab12" ~ /^\w+$/, "a b" ~ /\s/ }
+%% output
+1 1 1 1 1 1 1 1 1 1 1 1
+
+%% program
+BEGIN { IGNORECASE = 1; print "ABC" ~ /b/, "ABC" == "abc", "a" < "B", index("ABC", "b"), match("xABC", "abc"); s = "AbAb"; print gsub(/b/, "x", s), s; print toupper("a") ~ "A"; a["B"] = 1; a["a"] = 2; n = asorti(a, b); print b[1], b[2] }
+%% output
+1 1 1 2 2
+2 AxAx
+1
+a B
+
+%% program
+BEGIN { while (i < 3) print i++; for (i = 0; i < 2; i++) for (j = 0; j < 2; j++) { if (j) break; print i, j } }
+%% output
+0
+1
+2
+0 0
+1 0
+
+%% program
+BEGIN {
+    # comments and
+    x = 1 + \
+        2; print x
+    if (x == 3)
+        print "three"
+    else
+        print "other"
+    if (x) { print "a" } else print "b"
+    y = x > 2 &&
+        x < 5 ||
+        0
+    print y
+    print 1,
+          2
+    a["k"] = 1; for (k in a)
+        print k
+}
+%% output
+3
+three
+a
+1
+1 2
+k
+
+%% program
+BEGIN { print length() } ; END { } ; ; BEGIN { print "two" };
+%% output
+awk: cmd. line:1: each rule must have a pattern or an action part
+%% status 1
+
+%% program
+BEGIN { printf "%s %s %s\n", "a", "b", "c" > "/dev/stderr"; print "a" "b" > "/dev/stderr" }
+%% output
+a b c
+ab
+
+%% program
+BEGIN { "date" | getline d; print length(d) > 10; close("date"); print PROCINFO["version"], PROCINFO["FS"], PROCINFO["strftime"] }
+%% output
+5.3.2 FS %a %b %e %H:%M:%S %Z %Y
+
+%% program
+BEGIN { print substr("hello", 2, -1) "|" substr("", 1, 5) "|" substr("x", 1, "nan") "|" substr("hello", "2", "2") }
+%% output
+|||el
+
+%% program
+BEGIN { $3 = "c"; print NF, $0; $0 = "a b"; $1 = ""; print $0, NF; NF = 5; print $0 "|"; $7 = ""; print NF }
+%% output
+3   c
+ b 2
+ b   |
+7
+
+%% program
+BEGIN { $0 = "a b c"; NF -= 1; print; print $3 "|"; $0 = ""; print NF; NF++; print NF, "[" $0 "]"; NF = 0; print NF }
+%% output
+a b
+|
+0
+1 []
+0
+
+%% program
+BEGIN { x = "A"; x = x x; x = x x; x = x x; print x, length(x); y = x; x = x "b"; print y, x; s = "ab"; s = s s; t = s; s = s "c"; print t, s }
+%% output
+AAAAAAAA 8
+AAAAAAAA AAAAAAAAb
+abab ababc
+
+%% program
+BEGIN { a = 1; a = a " " a; print a; b[1] = "v"; b[1] = b[1] b[1]; print b[1]; $0 = "q"; $0 = $0 $0; print; $1 = $1 "z"; print }
+%% output
+1 1
+vv
+qq
+qqz
+
+%% program
+{ line[NR] = $0 } END { for (i = NR; i > 0; i--) print line[i] | "sort"; close("sort"); print "done" }
+%% input
+b 2
+a 1
+c 3
+%% output
+a 1
+b 2
+c 3
+done
+
+%% program
+extra
+%% args -f prog.awk
+%% files f1
+%% output
+from prog
+awk: prog.awk:1: fatal: cannot open file `extra' for reading: No such file or directory
+%% status 2
+
+%% program
+BEGIN { getline; print "got " $0; getline; print "then " $0; print getline, $0 }
+%% input
+one
+two
+%% output
+got one
+then two
+0 two
+
+%% program
+BEGIN { print substr("hello world", index("hello world", " ") + 1); print toupper(substr("word", 1, 1)) substr("word", 2) }
+%% output
+world
+Word
+
+%% program
+{ for (i = 1; i <= NF; i++) count[$i]++ } END { for (w in count) print count[w], w | "sort -k1,1nr -k2" }
+%% input
+the quick brown fox jumps over the lazy dog the end
+%% output
+3 the
+1 brown
+1 dog
+1 end
+1 fox
+1 jumps
+1 lazy
+1 over
+1 quick
+
+%% program
+BEGIN { a = "x"; b = a++; print a, b; c = "3abc"; c++; print c; print -"3abc", +"0x1A", "1e2x" + 1, ".e1" + 0, "1e" + 0, "e5" + 0 }
+%% output
+1 0
+4
+-3 0 101 0 1 0
+
+%% program
+BEGIN { print 100000000000000000000 % 7, 2^1023 * 2, -2^1023 * 2, 1e-320, 5e-324 / 2, 0.1 + 0.7, 1 - 0.9 }
+%% output
+2 +inf -inf 9.99989e-321 0 0.8 0.1
+
+%% program
+BEGIN { printf "%s %s %s\n", 1e6, 1e16, 123456789; print 1e6 * 10, 1000000, 10000000, 0.1e1, 1.0, "1.0" + 0, 1.0 "" }
+%% output
+1000000 10000000000000000 123456789
+10000000 1000000 10000000 1 1 1 1
+
+%% program
+BEGIN { RS = "\r\n" } { print NR ":" $0 ":" }
+%% input "a\r\nb\r\n"
+%% output
+1:a:
+2:b:
+
+%% program
+BEGIN { RS = "\0" } { print NR ":" $0 }
+%% input "a\0b\0"
+%% output
+1:a
+2:b
+
+%% program
+BEGIN { printf "a\0b" ; printf "%s", "c\0d"; print length("a\0b") }
+%% output "a\0bc\0d3\n"
+
