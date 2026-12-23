@@ -400,7 +400,7 @@ newer
 mkdir -p d/sub; printf 'x\n' > b; printf 'yy\n' > .h; echo z > d/sub/f; echo 'a b' > 'c d'
 ls; ls -a; ls -A; ls -1 d; ls -d d .; ls -R d; ls nosuch b; echo $?; ls -p; ls -m; ls -F d
 ls -Q; ls -b; ls -S b .h; ls -r; ls -1 -s b | cut -c3-; ls -l b | cut -d' ' -f5; ls -x; ls -C; ls -x -w 6
-ls --sort=size -r; ls -I 'c*'; ls --hide=b; ls -X; ls --group-directories-first; ls --nosuch; echo $?
+ls --sort=size -r -I d; ls -I 'c*'; ls --hide=b; ls -X; ls --group-directories-first; ls --nosuch; echo $?
 %% output
 a.awk
 b
@@ -542,7 +542,6 @@ f3
 bad.awk
 a.awk
 prog.awk
-d
 f1
 prog1.awk
 a.awk

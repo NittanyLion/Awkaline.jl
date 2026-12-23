@@ -44,8 +44,12 @@ function examples(text::String)
     return out
 end
 
+"Whether an example names a zone such as `America/New_York` where the system has no files that describe them, as on Windows."
+nozones(code::String) = !isdir("/usr/share/zoneinfo") && occursin(r"\"TZ\"\]\s*=\s*\"[A-Z][A-Za-z_]*/", code)
+
 @testset "manual" begin
     for (code, shown, real) ∈ examples(read(joinpath(@__DIR__, "..", "docs", "manual.md"), String))
+        nozones(code) && continue
         real == shown || println("In the manual:\n", code, "prints\n", real, "instead of\n", shown)
         @test real == shown
     end

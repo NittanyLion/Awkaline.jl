@@ -118,11 +118,36 @@ end
 "The number of the system error behind an exception."
 function errornumber(e)
     e isa SystemError && return Int(e.errnum)
-    e isa Base.IOError && return e.code < 0 ? -Int(e.code) : Int(e.code)
+    e isa Base.IOError && return systemnumber(Int(e.code))
     e isa BrokenPipe && return Int(Libc.EPIPE)
     return Int(Libc.EIO)
 end
-errortext(errnum::Int) = errnum == 0 ? "" : Libc.strerror(errnum)
+"""
+The number that the system has for an error of libuv. On Unix libuv has the numbers of the system,
+with a minus sign; on Windows it has numbers of its own, and the name of the error tells which one it is.
+"""
+function systemnumber(code::Int)
+    n = abs(code)
+    Sys.iswindows() || return n
+    name = Symbol(Base.uverrorname(Int32(-n)))
+    return isdefined(Libc, name) ? Int(getfield(Libc, name)) : n
+end
+
+"What the C library of GNU says about the errors that are met most; on Windows the system has other words, or none."
+const ERRORTEXTS = Dict{Int,String}(Int(getfield(Libc, name)) => text for (name, text) ∈ (
+    :EPERM => "Operation not permitted", :ENOENT => "No such file or directory", :EIO => "Input/output error",
+    :EBADF => "Bad file descriptor", :EAGAIN => "Resource temporarily unavailable", :ENOMEM => "Cannot allocate memory",
+    :EACCES => "Permission denied", :EBUSY => "Device or resource busy", :EEXIST => "File exists",
+    :EXDEV => "Invalid cross-device link", :ENOTDIR => "Not a directory", :EISDIR => "Is a directory",
+    :EINVAL => "Invalid argument", :EMFILE => "Too many open files", :ENOSPC => "No space left on device",
+    :ESPIPE => "Illegal seek", :EROFS => "Read-only file system", :EPIPE => "Broken pipe",
+    :ENAMETOOLONG => "File name too long", :ENOTEMPTY => "Directory not empty", :ELOOP => "Too many levels of symbolic links",
+    :EADDRINUSE => "Address already in use", :EADDRNOTAVAIL => "Cannot assign requested address",
+    :ENETUNREACH => "Network is unreachable", :ECONNABORTED => "Software caused connection abort",
+    :ECONNRESET => "Connection reset by peer", :ENOTCONN => "Transport endpoint is not connected",
+    :ETIMEDOUT => "Connection timed out", :ECONNREFUSED => "Connection refused", :EHOSTUNREACH => "No route to host") if isdefined(Libc, name))
+
+errortext(errnum::Int) = errnum == 0 ? "" : Sys.iswindows() && haskey(ERRORTEXTS, errnum) ? ERRORTEXTS[errnum] : Libc.strerror(errnum)
 
 # ----------------------------------------------------------------------------
 # reading

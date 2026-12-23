@@ -7,6 +7,7 @@ struct Case
     input::String
     output::String
     status::Int
+    machine::String             # `linux` or `unix` for a case that tells about the machine: it is run only there
 end
 
 "The words of a line, some of which are between single quotes."
@@ -30,7 +31,7 @@ function readcases(path::String)
         end
         value(name) = get(case, name, "")
         push!(out, Case(value("program"), words(value("args")), words(value("files")), value("input"), value("output"),
-                        parse(Int, get(case, "status", "0"))))
+                        parse(Int, get(case, "status", "0")), value("where")))
     end
     return out
 end
@@ -40,8 +41,10 @@ const ENVIRONMENT = Dict("LC_ALL" => "en_US.UTF-8", "HOME" => "/home/user", "PAT
 
 "Run a function with a folder that has the files of the folder `data`."
 withdata(f) = mktempdir() do dir
+    now = floor(time())
     for name ∈ readdir(DATA)
         write(joinpath(dir, name), read(joinpath(DATA, name)))
+        Awkaline.settimes(joinpath(dir, name), now, now)        # the same age for all, whatever the clock of the file system
     end
     f(dir)
 end
@@ -55,7 +58,8 @@ function outcome(c::Case)
 end
 
 # links and permissions are not the same everywhere, and nothing is forbidden to root
-possible(c::Case) = !(Sys.iswindows() && c.program == "{ system(\$0) }") && !(occursin("chmod 000", c.input) && Libc.getuid() == 0)
+possible(c::Case) = !(Sys.iswindows() && c.program == "{ system(\$0) }") && !(occursin("chmod 000", c.input) && Libc.getuid() == 0) &&
+                    (c.machine == "linux" ? Sys.islinux() : c.machine == "unix" ? Sys.isunix() : isempty(c.machine) || error("where ", c.machine, "?"))
 
 for file ∈ readdir(joinpath(@__DIR__, "cases"); join = true)
     @testset "$(first(splitext(basename(file))))" begin

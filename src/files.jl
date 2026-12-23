@@ -65,11 +65,14 @@ lastpart(name::String) = (s = rstrip(name, '/'); isempty(s) && !isempty(name) ? 
 "Set the times of a file. What Julia does not tell, the time of the last access, is set as well."
 function settimes(path::String, accessed::Float64, modified::Float64)
     F = Base.Filesystem
+    # Windows sets the times only of a file that is open for writing; elsewhere reading is tried first,
+    # which a folder allows as well
+    first, second = Sys.iswindows() ? (F.JL_O_WRONLY, F.JL_O_RDONLY) : (F.JL_O_RDONLY, F.JL_O_WRONLY)
     f = try
-        F.open(path, F.JL_O_RDONLY)
+        F.open(path, first)
     catch e
         istrouble(e) || rethrow()
-        F.open(path, F.JL_O_WRONLY)         # a file that may be written but not read
+        F.open(path, second)                # a file that may be written but not read, or the other way around
     end
     try
         F.futime(f, accessed, modified)

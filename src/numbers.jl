@@ -620,7 +620,8 @@ end
 "Whether the environment asks for single bytes as characters."
 function bytelocale(env)
     name = localename(env, "LC_CTYPE")
-    (isempty(name) || name == "C" || name == "POSIX") && return true
+    isempty(name) && return !Sys.iswindows()        # Windows sets no such variables, and its texts are UTF-8 for Julia
+    (name == "C" || name == "POSIX") && return true
     return !occursin(r"utf-?8"i, name)
 end
 

@@ -1231,7 +1231,7 @@ in silence. Where nothing is said, a command does what the one of GNU does.
 |---|---|
 | `AWKPATH`, `AWKLIBPATH` | folders for `-f`, `-i` and `@include`, and for `-l` and `@load`, with `:` between them |
 | `POSIXLY_CORRECT` | if set, the same as the option `-P` |
-| `LC_ALL`, `LC_CTYPE`, `LANG` | the locale; in the locale `C` a character is a byte |
+| `LC_ALL`, `LC_CTYPE`, `LANG` | the locale; in the locale `C` a character is a byte. With none of them set that is the locale, except on Windows, where it is then UTF-8 |
 | `LC_NUMERIC`, `LC_TIME`, `LC_COLLATE`, `LC_MESSAGES`, `LANGUAGE` | the parts of it: numbers with `-N`, dates, the order of `sort`, translations |
 | `TZ`, `TZDIR` | the time zone, and the folder with the rules |
 | `GAWK_READ_TIMEOUT` | how many milliseconds to wait for input |

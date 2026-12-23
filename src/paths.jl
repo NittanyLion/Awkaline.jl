@@ -35,11 +35,11 @@ function absence(path::AbstractString)
         Base.stat(path)
     catch e
         e isa Base.IOError || rethrow()
-        return Libc.strerror(-Int(e.code))
+        return errortext(errornumber(e))
     end
     above = dirname(rstrip(path, '/'))
     while !isempty(above) && !ispath(above) && dirname(above) ≠ above
         above = dirname(above)
     end
-    return Libc.strerror(!isempty(above) && ispath(above) && !isdir(above) ? Libc.ENOTDIR : Libc.ENOENT)
+    return errortext(Int(!isempty(above) && ispath(above) && !isdir(above) ? Libc.ENOTDIR : Libc.ENOENT))
 end

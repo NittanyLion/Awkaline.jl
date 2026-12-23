@@ -546,6 +546,7 @@ BEGIN { getline x y; }
 
 %% program
 BEGIN { print "a" "b" > "/dev/stdout" ".x" }
+%% where unix
 %% output
 awk: cmd. line:1: fatal: cannot redirect to `/dev/stdout.x': Permission denied
 %% status 2

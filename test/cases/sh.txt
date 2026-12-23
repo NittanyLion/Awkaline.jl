@@ -95,6 +95,7 @@ i=2
 
 %% program
 BEGIN { system("if test -d /etc; then echo yes; else echo no; fi") }
+%% where unix
 %% output
 yes
 
@@ -399,6 +400,7 @@ BEGIN { delete ENVIRON["HOME"]; system("echo [$HOME]") }
 
 %% program
 BEGIN { system("cd /etc && pwd; pwd | wc -l") }
+%% where unix
 %% output
 /etc
 1
@@ -637,6 +639,7 @@ a b
 
 %% program
 BEGIN { system("echo {a,b}; echo ~root; echo a~b") }
+%% where linux
 %% output
 {a,b}
 /root
