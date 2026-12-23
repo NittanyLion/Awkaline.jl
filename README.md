@@ -1,5 +1,10 @@
 # Awkaline.jl
 
+[![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://NittanyLion.github.io/Awkaline.jl/stable/)
+[![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://NittanyLion.github.io/Awkaline.jl/dev/)
+[![Build Status](https://github.com/NittanyLion/Awkaline.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/NittanyLion/Awkaline.jl/actions/workflows/CI.yml?query=branch%3Amain)
+![](authored_by.svg)
+
 Awk in Julia. After `using Awkaline`, type `@awk` where you would type `awk` in a shell; the rest of the
 line is the same.
 
