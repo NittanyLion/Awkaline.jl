@@ -1,0 +1,2 @@
+# The tests compare output byte by byte, so a checkout keeps the line ends of the repository, on Windows too.
+* -text
