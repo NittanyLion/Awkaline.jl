@@ -215,4 +215,4 @@ MIT, see [LICENSE](LICENSE).
 
 ## Disclaimer
 
-The bulk of this package was written by Claude, an AI model made by Anthropic.
+The bulk of this package was written by Claude.
