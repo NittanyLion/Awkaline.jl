@@ -30,8 +30,18 @@ Run awk. What follows `@awk` is written as in a shell: the same options, the sam
 file name patterns, redirections with `<`, `>` and `>>`, and pipes to other commands. The
 command ends at the end of the line, at `;`, or at a closing parenthesis.
 
+!!! warning "Call `Awkaline.install()` first"
+    These lines are not Julia syntax, and loading the package does not change how Julia
+    reads code. Call [`Awkaline.install`](@ref) once, after `using Awkaline` and before
+    Julia reads the first such line, or have the environment variable `AWKALINE_SYNTAX`
+    set to `1` when the package is loaded. Without either the lines below are a
+    `ParseError`; `@awk raw"'{ print \$1 }' file"`, ``@awk `'{ print \$1 }' file` `` and the
+    function [`awk`](@ref) are plain Julia and work everywhere.
+
+After `using Awkaline` and `Awkaline.install()`:
+
     @awk '{ print \$1 }' file
-    @awk -F: '\$3 ≥ 1000 { print \$1, \$6 }' /etc/passwd
+    @awk -F: '\$3 >= 1000 { print \$1, \$6 }' /etc/passwd
     @awk '{ n[\$1]++ } END { for (k in n) print k, n[k] }' *.log | sort > counts
     LC_ALL=C @awk '{ print length(\$0) }' file
 
@@ -65,13 +75,15 @@ function commandtext(args, source::LineNumberNode)
         name = name isa GlobalRef ? name.name : name
         name ∈ (Symbol("@raw_str"), Symbol("@cmd")) && return args[1].args[end]::String
     end
-    # Julia has read the line before this package was loaded, and by chance found it to
-    # be Julia: `'1'` is a character. The file still has the text.
+    # Julia has read the line without this package in front of its parser, and by chance
+    # found it to be Julia: `'1'` is a character. The file still has the text.
     line = originaltext(args, source)
     line ≡ nothing || return line
     all(x -> x isa AbstractString || (x isa Expr && x.head ≡ :string), args) && return nothing
-    any(x -> x isa Char || x isa QuoteNode, args) && throw(ArgumentError(
-        "@awk: Julia read this line before Awkaline was loaded, and its text is lost; load Awkaline first"))
+    any(x -> x isa Char || x isa QuoteNode, args) && throw(ArgumentError(installed() ?
+        "@awk: Julia read this line before Awkaline.install() was called, and its text is lost; call it earlier" :
+        "@awk: a command line as in a shell needs Awkaline.install() before Julia reads the line, or " *
+        "AWKALINE_SYNTAX=1 in the environment when Awkaline is loaded; without them, write @awk raw\"...\""))
     return nothing
 end
 
@@ -89,7 +101,7 @@ function originaltext(args, source::LineNumberNode)
     while (r = findnext("@awk", text, start); r ≢ nothing && first(r) < stop)
         start = last(r) + 1
         startsline(codeunits(text), start) || continue
-        ex = PARSER[](String(SubString(text, first(r))), "none", 1, 0, :statement)[1]
+        ex = plainparser()(String(SubString(text, first(r))), "none", 1, 0, :statement)[1]
         while ex isa Expr && ex.head ≢ :macrocall && !isempty(ex.args)
             ex = ex.args[1]
         end

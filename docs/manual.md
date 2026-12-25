@@ -30,7 +30,7 @@ The package needs Julia 1.10 or later, and no other package.
 
 ```
 using Pkg
-Pkg.add(url = "https://github.com/NittanyLion/Awkaline.jl")
+Pkg.add("Awkaline")
 ```
 
 Awk reads its input line by line. A program consists of rules, each with a pattern and an action in braces: for
@@ -63,10 +63,11 @@ item,price,note
 plate,3,
 ```
 
-Load the package once. From then on `@awk` works like `awk` in a shell:
+Load the package and call `Awkaline.install()`, once. From then on `@awk` works like `awk` in a shell:
 
 ```julia
 using Awkaline
+Awkaline.install()
 @awk '{ print $1 }' staff.txt
 ```
 
@@ -77,6 +78,12 @@ Carl
 Dora
 Emil
 ```
+
+> **`Awkaline.install()` comes first.** A line such as `@awk '{ print $1 }' staff.txt` is not Julia syntax, and
+> loading the package does not change how Julia reads code. `Awkaline.install()` does, for the rest of the
+> session; without it such a line is a `ParseError`. Setting the environment variable `AWKALINE_SYNTAX` to `1`
+> has the package call it when it is loaded. Both are described under
+> [`Awkaline.install()` and `AWKALINE_SYNTAX`](#awkalineinstall-and-awkaline_syntax).
 
 ```julia
 @awk '$3 > 3000 { print $1 " earns " $3 }' staff.txt
@@ -291,22 +298,56 @@ Bea-lab
 The keywords are `stdin`, `stdout` and `stderr`, which take any `IO`; `dir`, the folder where relative names of files
 begin; and `env`, a dictionary to use as the environment. In a string with the prefix `raw`, `$` and `\` need no backslash.
 
-### Where `@awk` can be used
+### `Awkaline.install()` and `AWKALINE_SYNTAX`
 
-Julia cannot read a line such as `@awk '{ print $1 }' file` by itself. When the package is loaded, it adds this to
-Julia's parser, and code that was read before that moment stays as it was. So `@awk` works
+Julia cannot read a line such as `@awk '{ print $1 }' file` by itself, and a macro gets its arguments only after
+Julia has read them. **Loading the package leaves Julia's parser as it is.** There are two ways to make Julia read
+such lines: the function `Awkaline.install()` and the environment variable `AWKALINE_SYNTAX`.
 
-* at the REPL and in notebooks, from the next input or cell on;
-* in a script that is run with `julia script.jl`, after its line `using Awkaline`;
-* in every file that is included after the package was loaded.
+**`Awkaline.install()`** puts the package in front of Julia's parser, for the rest of the session. Text with `@awk`
+and a command line behind it is turned into a string literal, `@awk(raw"...")`; all other code reaches Julia's parser
+unchanged. Code that was read before the call stays as it was, and a second call does nothing.
 
-It does not work
+```
+using Awkaline
+Awkaline.install()
+```
 
-* in the same `-e` argument as `using Awkaline`. Use two: `julia -e 'using Awkaline' -e "@awk ..."`;
-* in the main file of a package, or in an included file that is the first to load the package. Put the lines with
-  `@awk` in a file of their own and include it after `using Awkaline`;
-* on Julia before 1.13, in a script that loads the package in another way than with `using` or `import` as a statement
-  of its own.
+Call it once, after `using Awkaline` and before Julia reads the first line that needs it:
+
+* at the REPL and in notebooks; it holds from the next input or cell on;
+* in a script that is run with `julia script.jl`, as a statement of its own above the first line with `@awk`;
+* before the `include` of a file that has such lines;
+* in a package, before the `include` of its files that have such lines. The package is then in front of the parser
+  while that package is precompiled, and not in the session that loads it.
+
+**`AWKALINE_SYNTAX`** makes loading the package call `Awkaline.install()`, so that `using Awkaline` is all it takes:
+
+```
+export AWKALINE_SYNTAX=1
+```
+
+The values `1`, `true`, `yes` and `on` do that, in small or capital letters; any other value, or none, leaves the
+parser alone. The variable is read once, when the package is loaded: set it in the shell, or in Julia with
+`ENV["AWKALINE_SYNTAX"] = "1"` before `using Awkaline`. It holds for every session that loads the package, also when
+another package is the one that loads it. An assignment in front of `@awk` comes too late for it.
+
+A script with `Awkaline.install()` in it runs on any computer; one that counts on the variable runs only where the
+variable is set.
+
+A line with `@awk` as in a shell does not work where Julia has read it before `Awkaline.install()` ran:
+
+* in the same `-e` argument as `Awkaline.install()`. Use two:
+  `julia -e 'using Awkaline; Awkaline.install()' -e "@awk ..."`;
+* in the main file of a package, or in an included file that is the first to call `Awkaline.install()`. Put the lines
+  with `@awk` in a file of their own and include it after the call;
+* on Julia before 1.13, in a script that calls `Awkaline.install()` from within another statement, such as an `if` or
+  a function; with the variable, in a script that loads the package in another way than with `using` or `import` as a
+  statement of its own; and in a script that Julia reads from standard input.
+
+Without `Awkaline.install()` and without the variable, such a line is a `ParseError` of Julia. A line that happens to
+be Julia as well, such as `@awk '1' file`, where `'1'` is a character, still runs if it is in a file, and is otherwise
+an error that names `Awkaline.install()`.
 
 Everywhere else, use the function `awk`, or give the line as a literal, which Julia can read by itself:
 
@@ -1237,8 +1278,11 @@ in silence. Where nothing is said, a command does what the one of GNU does.
 | `GAWK_READ_TIMEOUT` | how many milliseconds to wait for input |
 | `GAWK_SOCK_RETRIES`, `GAWK_MSEC_SLEEP` | how often to try a connection, and the pause in between |
 | `HOME`, `TMPDIR` | your home folder for `~` and `cd`, the folder for `mktemp` |
+| `AWKALINE_SYNTAX` | if `1`, `true`, `yes` or `on` when the package is loaded, loading it calls `Awkaline.install()` |
 
 `@awk` takes them from `ENV`, or from an assignment in front of it; `awk(...)` also from its keyword `env`.
+`AWKALINE_SYNTAX` is the exception: it is read from `ENV` once, when the package is loaded; see
+[`Awkaline.install()` and `AWKALINE_SYNTAX`](#awkalineinstall-and-awkaline_syntax).
 
 ```julia
 @awk 'BEGIN { print length("日本") }'

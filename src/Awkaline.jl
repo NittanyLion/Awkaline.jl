@@ -1,3 +1,19 @@
+"""
+Awk in Julia: the macro [`@awk`](@ref) and the function [`awk`](@ref).
+
+    using Awkaline
+    Awkaline.install()
+    @awk '{ print \$1 }' file
+
+!!! warning "Call `Awkaline.install()` first"
+    A command line as one types it in a shell, such as `@awk '{ print \$1 }' file`, is not
+    Julia syntax. Loading the package does not change how Julia reads code, so such a line is
+    a `ParseError` until [`Awkaline.install`](@ref) has been called, or unless the environment
+    variable `AWKALINE_SYNTAX` was `1` when the package was loaded.
+
+`@awk raw"'{ print \$1 }' file"`, ``@awk `'{ print \$1 }' file` `` and the function `awk` are
+plain Julia and need neither.
+"""
 module Awkaline
 
 include("paths.jl")
@@ -42,9 +58,9 @@ include("precompile.jl")
 
 export @awk, awk
 
+# Loading the package leaves Julia's parser alone, unless the environment asks for it.
 function __init__()
-    installparser()
-    preparescript()
+    syntaxasked() && installhooks(true)
     return
 end
 

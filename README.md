@@ -3,13 +3,15 @@
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://NittanyLion.github.io/Awkaline.jl/stable/)
 [![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://NittanyLion.github.io/Awkaline.jl/dev/)
 [![Build Status](https://github.com/NittanyLion/Awkaline.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/NittanyLion/Awkaline.jl/actions/workflows/CI.yml?query=branch%3Amain)
+[![Coverage](https://codecov.io/gh/NittanyLion/Awkaline.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/NittanyLion/Awkaline.jl)
 ![](authored_by.svg)
 
-Awk in Julia. After `using Awkaline`, type `@awk` where you would type `awk` in a shell; the rest of the
-line is the same.
+Awk in Julia. After `using Awkaline` and `Awkaline.install()`, type `@awk` where you would type `awk` in a
+shell; the rest of the line is the same.
 
 ```julia
 using Awkaline
+Awkaline.install()          # once; without it the lines below are not Julia syntax
 
 @awk '{ print $1 }' file
 @awk -F: '$3 >= 1000 { print $1, $6 }' /etc/passwd
@@ -17,6 +19,16 @@ using Awkaline
 @awk -v limit=10 -f prog.awk data.txt
 LC_ALL=C @awk '{ print length($0) }' data.txt
 ```
+
+> [!IMPORTANT]
+> **Call `Awkaline.install()` first.** A line such as `@awk '{ print $1 }' file` is not Julia syntax, and
+> loading the package does not change how Julia reads code. `Awkaline.install()` does: it puts the package in
+> front of Julia's parser for the rest of the session. Without it such a line is a `ParseError`.
+>
+> To have that done whenever the package is loaded, set the environment variable **`AWKALINE_SYNTAX=1`**.
+>
+> `@awk raw"..."`, ``@awk `...` `` and the function `awk` are plain Julia and need neither. The details are
+> under [`Awkaline.install()` and `AWKALINE_SYNTAX`](#awkalineinstall-and-awkaline_syntax) below.
 
 The language is that of GNU Awk 5.3.2, so POSIX awk and the extensions of gawk. Everything is written in
 Julia: the interpreter, the regular expressions, and also the small shell and the commands behind
@@ -32,7 +44,7 @@ The package needs Julia 1.10 or later.
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/NittanyLion/Awkaline.jl")
+Pkg.add("Awkaline")
 ```
 
 ## The command line
@@ -79,26 +91,69 @@ total = awk(String, raw"{ s += $2 } END { print s }"; stdin = IOBuffer("a 1\nb 2
 
 `stdin`, `stdout`, `stderr`, `dir` and `env` can be given as keywords.
 
-## Where it works
+## `Awkaline.install()` and `AWKALINE_SYNTAX`
 
-A line such as `@awk '{ print $1 }' file` is not Julia syntax. When the package is loaded, it puts itself in
-front of Julia's parser and turns each command line into a string literal. Julia code that was parsed
-before that moment is out of its reach. So `@awk` works
+A line such as `@awk '{ print $1 }' file` is not Julia syntax, and a macro gets its arguments only after
+Julia has parsed them. **Loading the package leaves Julia's parser as it is.** There are two ways to make
+Julia read such lines.
 
-* at the REPL and in notebooks, from the next input or cell on;
-* in a script that is run with `julia script.jl`, also when the script itself says `using Awkaline`;
-* in every file that is included after the package was loaded.
+### `Awkaline.install()`
 
-It does not work
+```julia
+using Awkaline
+Awkaline.install()
+```
 
-* in the same `-e` argument as `using Awkaline`; use two: `julia -e 'using Awkaline' -e "@awk ..."`;
-* in an included file that itself is the first to load the package, and in the main file of a package:
-  put the lines with `@awk` into a file that is included after `using Awkaline`;
-* on Julia before 1.13, in a script that loads the package other than by `using` or `import` as a
-  statement of its own.
+`Awkaline.install()` puts the package in front of Julia's parser, for the rest of the session. Text with
+`@awk` and a command line behind it is turned into a string literal, `@awk(raw"...")`; all other code reaches
+Julia's parser unchanged. Calling it again does nothing.
+
+Call it once, after `using Awkaline` and before Julia reads the first line that needs it:
+
+* at the REPL and in notebooks; it holds from the next input or cell on;
+* in a script that is run with `julia script.jl`, as a statement of its own above the first line with `@awk`;
+* before the `include` of a file that has such lines;
+* in a package, before the `include` of its files that have such lines. The package is then in front of the
+  parser while that package is precompiled, and not in the session that loads it.
+
+### The environment variable `AWKALINE_SYNTAX`
+
+```sh
+export AWKALINE_SYNTAX=1
+```
+
+When `AWKALINE_SYNTAX` is `1` (or `true`, `yes`, `on`) at the moment the package is loaded, loading it calls
+`Awkaline.install()`, and `using Awkaline` is all it takes. Any other value, or none, leaves the parser alone.
+The variable is read once, when the package is loaded: set it in the shell, or in Julia with
+`ENV["AWKALINE_SYNTAX"] = "1"` before `using Awkaline`. It holds for every session that loads the package,
+also when another package is the one that loads it.
+
+A script with `Awkaline.install()` in it runs on any computer; one that counts on the variable runs only
+where the variable is set.
+
+### Where it comes too late
+
+Julia code that was parsed before `Awkaline.install()` ran is out of its reach. So a line with `@awk` as in a
+shell does not work
+
+* in the same `-e` argument as `Awkaline.install()`; use two:
+  `julia -e 'using Awkaline; Awkaline.install()' -e "@awk ..."`;
+* in an included file that itself is the first to call `Awkaline.install()`, and in the main file of a
+  package: put the lines with `@awk` into a file that is included after the call;
+* on Julia before 1.13, in a script that calls `Awkaline.install()` from within another statement, such as
+  an `if` or a function; with the variable, in a script that loads the package other than by `using` or
+  `import` as a statement of its own; and in a script that Julia reads from standard input.
+
+### Without either
 
 `@awk raw"..."` and ``@awk `...` `` with the command line in the literal, and the function `awk`, are plain
-Julia syntax and work everywhere.
+Julia syntax and work everywhere:
+
+```julia
+using Awkaline
+@awk raw"'{ print $1 }' file"
+awk("-F:", raw"{ print $1 }", "/etc/passwd")
+```
 
 The hooks use parts of Julia that are not in its manual (`Core._setparser!`, `Base.JuliaSyntax`, and
 `Core._setlowerer!` or `Base.package_callbacks` for scripts), so a later version of Julia may ask for changes
@@ -157,3 +212,7 @@ package for anything that could.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Disclaimer
+
+The bulk of this package was written by Claude, an AI model made by Anthropic.

@@ -1,18 +1,31 @@
 # Making `@awk '{ print $1 }' file` readable for Julia.
 #
 # A command line as one types it in a shell is not Julia syntax, and a macro sees its
-# arguments only after they have been parsed. So when this package is loaded it puts
-# itself in front of Julia's parser: the text after `@awk` is made into a string literal,
-# up to the place where a shell would say that the command ends, and what the parser gets
-# to see is `@awk(raw"...")`. All other text is passed on as it is.
+# arguments only after they have been parsed. So `Awkaline.install()` puts this package
+# in front of Julia's parser: the text after `@awk` is made into a string literal, up to
+# the place where a shell would say that the command ends, and what the parser gets to
+# see is `@awk(raw"...")`. All other text is passed on as it is.
+#
+# Loading the package does not do that: the parser is Julia's own until `install` is
+# called, or unless the environment variable `AWKALINE_SYNTAX` asks for it at load time.
 #
 # This file uses parts of Julia that are not in its manual: `Core._setparser!`, the
 # tokenizer in `Base.JuliaSyntax`, and the hooks for scripts below.
 
 const JS = Base.JuliaSyntax
 
-const PARSER = Ref{Any}(nothing)            # what parsed Julia code before
+const PARSER = Ref{Any}(nothing)            # what parsed Julia code before; nothing while the hook is not there
 const LOWERER = Ref{Any}(nothing)
+
+"Whether this package stands in front of Julia's parser."
+installed() = PARSER[] ≢ nothing
+"The parser of Julia itself, without this package in front of it."
+plainparser() = something(PARSER[], Core._parse)
+
+"The environment variable that makes loading the package call `install`."
+const SYNTAXVARIABLE = "AWKALINE_SYNTAX"
+"Whether the environment asks for the hook when the package is loaded."
+syntaxasked(env = ENV) = lowercase(strip(get(env, SYNTAXVARIABLE, ""))) ∈ ("1", "true", "yes", "on")
 
 "A piece of text that was replaced: where it begins in the new text, its new and its old length."
 struct Rewrite
@@ -73,7 +86,7 @@ function findawk(text::String, head::Int, from::Int)
             i = last(r) + 1
             startsline(b, i) && return i
             # `@awk(...)` as well, when that is not a call that Julia can read
-            i < length(b) && b[i] == UInt8('(') && isfailure(PARSER[](text, "none", 1, i - 1, :atom)[1]) && return i + 1
+            i < length(b) && b[i] == UInt8('(') && isfailure(plainparser()(text, "none", 1, i - 1, :atom)[1]) && return i + 1
         end
         before = r
     end
@@ -148,22 +161,72 @@ function parsehook(code, filename, lineno, offset, options)
 end
 
 function installparser()
-    PARSER[] ≡ nothing || return
+    installed() && return
     PARSER[] = Core._parse
     # called from code that was compiled before this package was loaded
     Core._setparser!(JS.fix_world_age(parsehook, typemax(UInt)))
     return
 end
 
+"""
+    Awkaline.install()
+
+Let Julia read command lines after `@awk` that are written as in a shell:
+
+    using Awkaline
+    Awkaline.install()
+    @awk '{ print \$1 }' file
+    @awk -F: '\$3 >= 1000 { print \$1, \$6 }' /etc/passwd | sort > names
+
+Such a line is not Julia syntax, and **loading the package does not change how Julia reads
+code**: without `install` the lines above are a `ParseError`. `install` puts this package in
+front of Julia's parser for the rest of the session. Text with `@awk` and a command line
+behind it is made into `@awk(raw"...")`; all other code reaches Julia's parser as it is.
+
+Call it once, after `using Awkaline` and before Julia reads the first such line:
+
+* at the REPL or in a notebook; it holds from the next input or cell on;
+* in a script, as a statement of its own before the first line with `@awk`;
+* in a package, before the `include` of the files that have such lines. The hook is then
+  there while the package is precompiled, and not in the session that loads it.
+
+Calling it again does nothing. See the manual for the places where it comes too late.
+
+# The environment variable `AWKALINE_SYNTAX`
+
+When `AWKALINE_SYNTAX` is `1` (or `true`, `yes`, `on`) at the moment the package is loaded,
+loading it calls `install`, and `using Awkaline` is all it takes. Set it in the shell, or
+with `ENV["AWKALINE_SYNTAX"] = "1"` before `using Awkaline`. It then holds for every
+session that loads the package, also when another package is the one that loads it.
+
+# Without either
+
+`@awk raw"'{ print \$1 }' file"`, ``@awk `'{ print \$1 }' file` `` and the function
+[`awk`](@ref) are plain Julia and work everywhere.
+"""
+install() = installhooks(false)
+
+"""
+Put the package in front of Julia's parser and see to the script that is running. `loading`
+tells that the package is being loaded, and not that `install` was called.
+"""
+function installhooks(loading::Bool)
+    installed() && return
+    installparser()
+    preparescript(loading)
+    return
+end
+
 # ----------------------------------------------------------------------------
 # scripts
 #
-# Julia parses the whole of a script before it runs `using Awkaline`, and stops at the
+# Julia parses the whole of a script before it runs its first statement, and stops at the
 # first line that it cannot read. It runs the statements before that line and then throws
 # the error. So the rest of the script has to be read again, now with this package at
 # work. From Julia 1.13 on the error passes through a hook, the one for lowering, and the
-# script continues from there. Before 1.13 it continues from the callback that Julia runs
-# when it has loaded a package.
+# script continues from there. Before 1.13 it continues from the statement that put the
+# hook there: from `Awkaline.install()` itself, or, when the environment asked for the
+# hook, from the callback that Julia runs when it has loaded a package.
 
 "The statements of a parsed file with their places."
 function statements(ex)
@@ -191,9 +254,9 @@ itself, if it becomes readable with this package; else nothing.
 """
 function unread(text::String, filename::String)
     occursin("awk", text) || return nothing
-    plain = statements(PARSER[](text, filename, 1, 0, :all)[1])
+    plain = statements(plainparser()(text, filename, 1, 0, :all)[1])
     isempty(plain) || isfailure(plain[end][2]) || return nothing
-    ours = statements(PARSER[](rewriteawk(text)[1], filename, 1, 0, :all)[1])
+    ours = statements(plainparser()(rewriteawk(text)[1], filename, 1, 0, :all)[1])
     k = length(plain)
     return k ≤ length(ours) && !isfailure(ours[k][2]) ? (ours, k) : nothing
 end
@@ -235,6 +298,33 @@ end
 function packages(ex::Expr)
     ex.head ≡ :. && return Any[ex.args[1]]
     ex.head ≡ :(:) || ex.head ≡ :as ? packages(ex.args[1]) : reduce(vcat, (packages(x) for x ∈ ex.args if x isa Expr); init = Any[])
+end
+
+"Whether a statement is a call of `install` without arguments, such as `Awkaline.install()`."
+function callsinstall(ex)
+    ex isa Expr && ex.head ≡ :call && length(ex.args) == 1 || return false
+    f = ex.args[1]
+    return f ≡ :install || (f isa Expr && f.head ≡ :. && length(f.args) == 2 && f.args[2] == QuoteNode(:install))
+end
+
+"""
+The number of the statement that called `install`, if it is a statement of the file's own
+that begins at or before `line`; else nothing.
+"""
+installstatement(list, line::Int) = findlast(((loc, ex),) -> loc.line ≤ line && callsinstall(ex), list)
+
+"Go on with the script after the statement that called `install`, which is running now."
+function continuehere(path::String, list)
+    frames = stacktrace()
+    outer = findfirst(f -> f.func ≡ :include_string, frames)
+    inner = outer ≡ nothing ? nothing : findprev(f -> f.func ≡ :install, frames, outer)
+    # the statement has to be the call itself, not something that contains it
+    scope = Symbol("top-level scope")
+    direct = inner ≢ nothing && all(f -> f.func ≡ :eval || f.func ≡ scope, frames[inner+1:outer-1])
+    top = direct ? findnext(f -> f.func ≡ scope, frames, inner) : nothing
+    here = top ≡ nothing || top > outer ? nothing : installstatement(list, Int(frames[top].line))
+    here ≡ nothing ? explain(path, true) : finishscript(Main, path, list[here+1:end])
+    return
 end
 
 "Run the rest of a script and end Julia as if the script had been read at once."
@@ -280,18 +370,26 @@ end
 isscript(path::AbstractString) =
     path == PROGRAM_FILE || (isfile(path) && isfile(PROGRAM_FILE) && samefile(path, PROGRAM_FILE)) || (PROGRAM_FILE == "-" && path == "stdin")
 
-"Say why a file with `@awk` lines is about to fail."
-function explain(path::AbstractString)
+"""
+Say why a file with `@awk` lines is about to fail. `nested` tells that it is a script on a
+Julia before 1.13 in which `install` was called from within another statement.
+"""
+function explain(path::AbstractString, nested::Bool = false)
     printstyled(stderr, "Warning: "; color = :yellow, bold = true)
-    println(stderr, "Julia has read ", path, " before Awkaline was loaded, and stops at the first line with @awk ",
-            "that is not Julia syntax. Load Awkaline before that file is included.")
+    println(stderr, "Julia has read ", path, " before Awkaline.install() was called, and stops at the first line with ",
+            "@awk that is not Julia syntax. ", nested ?
+            "On Julia before 1.13, call Awkaline.install() as a statement of its own in the script." :
+            "Call Awkaline.install() before that file is included.")
 end
 
 precompiling() = isdefined(Base, :generating_output) ? Base.generating_output() :
     (o = Base.JLOptions(); o.outputji ≠ C_NULL || o.outputo ≠ C_NULL)
 
-"Get ready for a file with `@awk` lines of its own that loads this package."
-function preparescript()
+"""
+Get ready for a file with `@awk` lines of its own that puts the hook there: by loading this
+package when the environment asks for the hook (`loading`), or by a call of `install`.
+"""
+function preparescript(loading::Bool)
     path = get(task_local_storage(), :SOURCE_PATH, nothing)
     script = !isinteractive() && !isempty(PROGRAM_FILE) && !precompiling()
     resumes = isdefined(Core, :_setlowerer!) && isdefined(Core, :_lower)
@@ -300,7 +398,15 @@ function preparescript()
         Core._setlowerer!(JS.fix_world_age(lowerhook, typemax(UInt)))
         path isa AbstractString && isscript(path) && return
     end
-    path isa AbstractString && isfile(path) && unread(read(path, String), String(path)) ≢ nothing || return
-    script && !resumes && isscript(path) ? push!(Base.package_callbacks, continueafter) : explain(path)
+    path isa AbstractString && isfile(path) || return
+    found = unread(read(path, String), String(path))
+    found ≡ nothing && return
+    if !(script && !resumes && isscript(path))
+        explain(path)
+    elseif loading
+        push!(Base.package_callbacks, continueafter)
+    else
+        continuehere(String(path), found[1])
+    end
     return
 end
