@@ -1294,7 +1294,7 @@ function invoke(sh::Shell, args::Vector{String}; functions::Bool = true)::Int
         return 127
     end
     out = sh.fds[2] ≡ nothing ? ClosedIO() : sh.fds[2]
-    C = Invocation(basename(name), args[2:end], sh.fds[1] ≡ nothing ? ClosedIO() : sh.fds[1],
+    C = Invocation(macroless(basename(name)), args[2:end], sh.fds[1] ≡ nothing ? ClosedIO() : sh.fds[1],
                    Writer("standard output", out; owned = false), sh.fds[3] ≡ nothing ? NullIO() : sh.fds[3], sh)
     try
         status = command(C)

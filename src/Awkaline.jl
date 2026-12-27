@@ -1,5 +1,7 @@
 """
-Awk in Julia: the macro [`@awk`](@ref) and the function [`awk`](@ref).
+Awk in Julia: the macro [`@awk`](@ref) and the function [`awk`](@ref). [`@sed`](@ref) and
+[`@grep`](@ref) with the functions [`sed`](@ref) and [`grep`](@ref) do the same for sed and
+grep, and so does `Awkaline.@diff` and the like for the other commands of its small shell.
 
     using Awkaline
     Awkaline.install()
@@ -56,7 +58,7 @@ include("hooks.jl")
 include("macro.jl")
 include("precompile.jl")
 
-export @awk, awk
+export @awk, awk, @sed, sed, @grep, grep
 
 # Loading the package leaves Julia's parser alone, unless the environment asks for it.
 function __init__()

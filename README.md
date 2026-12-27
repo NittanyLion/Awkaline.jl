@@ -8,12 +8,12 @@
 [![Coverage](https://codecov.io/gh/NittanyLion/Awkaline.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/NittanyLion/Awkaline.jl)
 ![](authored_by.svg)
 
-Awk in Julia. After `using Awkaline` and `Awkaline.install()`, type `@awk` where you would type `awk` in a
+Awk (and sed, grep, etc) in Julia. After `using Awkaline` and `Awkaline.install()`, type `@awk` where you would type `awk` in a
 shell; the rest of the line is the same.
 
 The main purpose of this package is to provide the compact and convenient Awk syntax for tasks that suit Awk inside Julia code.  The `@awk` macro expands to a call to an awk interpreter written in Julia.
 
-The package provides a macro `@awk` and a function `awk`.  By default, the macro can be used on raw strings, something like
+The package provides a macro `@awk` and a function `awk`, and the same for sed and grep: `@sed`, `sed`, `@grep` and `grep`.  Many other commands are available, also, as explained below.  By default, the macro can be used on raw strings, something like
 ```julia
 using Awkaline
 @awk raw"'{ print $1 }' file"
@@ -103,6 +103,34 @@ total = awk(String, raw"{ s += $2 } END { print s }"; stdin = IOBuffer("a 1\nb 2
 
 `stdin`, `stdout`, `stderr`, `dir` and `env` can be given as keywords.
 
+## `@sed`, `@grep` and the other commands
+
+`@sed` and `@grep` are exported as well, with the functions `sed` and `grep`. The line after them is read like
+the line after `@awk`, and the value is an `ExitStatus`:
+
+```julia
+@sed 's/colour/color/g' notes.txt
+@sed -n '/^BEGIN/,/^END/p' $file | @grep -c .
+found = success(@grep -q $word notes.txt)
+text = sed(String, "s/a/b/g"; stdin = IOBuffer("banana\n"))
+```
+
+The other programs of the small shell (see [Commands](#commands)) are macros too, but they are not exported, and a
+command line after one of them is read only with the name of the package in front of it:
+
+```julia
+Awkaline.@diff -u old.txt new.txt
+Awkaline.@sort -t: -k3,3n /etc/passwd | Awkaline.@head -3
+Awkalinediff("-u", "old.txt", "new.txt")                   # a function for each: Awkaline and the name, no dot
+Awkaline.command("diff", "-u", "old.txt", "new.txt")       # the same
+```
+
+These functions are exported; a function `diff` or `sort` would stand in the way of Julia's own.
+
+So a `@diff`, `@sort`, `@printf` or `@test` of another package keeps its meaning; after `using Printf`,
+`@printf "%d\n" 3` is the macro of Printf. The commands that only mean something within a shell, such as `cd`
+and `read`, are not macros.
+
 ## `Awkaline.install()` and `AWKALINE_SYNTAX`
 
 A line such as `@awk '{ print $1 }' file` is not Julia syntax, and a macro gets its arguments only after
@@ -118,7 +146,8 @@ Awkaline.install()
 
 `Awkaline.install()` puts the package in front of Julia's parser, for the rest of the session. Text with
 `@awk` and a command line behind it is turned into a string literal, `@awk(raw"...")`; all other code reaches
-Julia's parser unchanged. Calling it again does nothing.
+Julia's parser unchanged. Calling it again does nothing. The same holds for `@sed` and `@grep`, and for
+`Awkaline.@diff` and the macros of the other commands when they are written with the name of the package.
 
 Call it once, after `using Awkaline` and before Julia reads the first line that needs it:
 

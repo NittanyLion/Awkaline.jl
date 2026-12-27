@@ -2,7 +2,8 @@
 
 Awkaline.jl is awk, written in Julia. `@awk` takes the place of `awk` on a command line, and the rest of the
 line stays the same. This manual describes how to use it, the awk language with the extensions of GNU Awk, and
-the small shell that comes with the package.
+the small shell that comes with the package. `@sed` and `@grep` do the same for sed and grep, and the other
+commands of that shell are macros too, such as `Awkaline.@diff`.
 
 The examples are run by the tests of the package. What an example prints is in the box below it; no box means
 that it prints nothing.
@@ -298,6 +299,64 @@ Bea-lab
 The keywords are `stdin`, `stdout` and `stderr`, which take any `IO`; `dir`, the folder where relative names of files
 begin; and `env`, a dictionary to use as the environment. In a string with the prefix `raw`, `$` and `\` need no backslash.
 
+### Macros for `sed`, `grep` and the other commands
+
+The commands of the [small shell](#9-the-shell-and-its-commands) can stand at the start of a line as well. `@sed` and
+`@grep` are exported, as are the functions `sed` and `grep`. What follows them is read as the line after `@awk` is:
+the same quotes, patterns for file names, redirections, pipes, assignments in front, and `$name` and `$(...)` for
+values from Julia. The value is an `ExitStatus`, and the functions take the arguments and keywords that `awk` takes.
+
+```julia
+@sed -n 's/sales/SALES/p' staff.txt
+@grep -n 'lab' staff.txt | @sed 's/:/: /'
+println(success(@grep -q Dora staff.txt))
+print(grep(String, "-c", "o", "words.txt"))
+println(repr(sed(String, "s/b/B/"; stdin = IOBuffer("abc\n"))))
+```
+
+```text
+Ann    SALES   3100
+Carl   SALES   2800
+2: Bea    lab     4200
+4: Dora   lab     3900
+true
+2
+"aBc\n"
+```
+
+The other programs of the shell are macros too: every command in the table of
+[the other commands](#the-other-commands), and `echo`, `printf`, `pwd` and `test`. These macros are not exported, and
+a command line after one of them is read only when the name of the package stands in front of it, as
+`Awkaline.@diff` or `@Awkaline.diff`.
+
+Each of them has a function too, which is exported: `Awkaline` with the name of the command behind it and no dot
+in between, as in `Awkalinediff` and `Awkalinesort`. A function `diff` or `sort` would stand in the way of Julia's
+own. `Awkaline.command` is the same function for all of them, with the name of the command as its first argument:
+`Awkalinediff("-u", "a", "b")` is `Awkaline.command("diff", "-u", "a", "b")`.
+
+```julia
+Awkaline.@sort -k3,3nr staff.txt | Awkaline.@head -2
+Awkaline.@printf '%s has %d lines\n' staff.txt $(countlines("staff.txt"))
+print(Awkalinewc(String, "-l", "staff.txt"))
+println(Awkalinediff("-q", "staff.txt", "words.txt") == 1)
+print(Awkaline.command(String, "wc", "-w", "words.txt"))
+```
+
+```text
+Bea    lab     4200
+Dora   lab     3900
+staff.txt has 5 lines
+5 staff.txt
+Files staff.txt and words.txt differ
+true
+6 words.txt
+```
+
+A name such as `@diff`, `@sort`, `@printf` or `@test` by itself is left to the package that defines it: after
+`using Printf`, `@printf "%d\n" 3` is still the macro of Printf. After a `|` no macro is needed, and `sort`, `@sort`
+and `Awkaline.@sort` all name the same command there. The commands that only mean something within a shell, such
+as `cd`, `read` and `exit`, are not macros.
+
 ### `Awkaline.install()` and `AWKALINE_SYNTAX`
 
 Julia cannot read a line such as `@awk '{ print $1 }' file` by itself, and a macro gets its arguments only after
@@ -306,7 +365,9 @@ such lines: the function `Awkaline.install()` and the environment variable `AWKA
 
 **`Awkaline.install()`** puts the package in front of Julia's parser, for the rest of the session. Text with `@awk`
 and a command line behind it is turned into a string literal, `@awk(raw"...")`; all other code reaches Julia's parser
-unchanged. Code that was read before the call stays as it was, and a second call does nothing.
+unchanged. Code that was read before the call stays as it was, and a second call does nothing. What is said here
+of `@awk` holds for `@sed` and `@grep`, and for the macros of the other commands when the name of the package
+stands in front of them, as in `Awkaline.@diff`.
 
 ```
 using Awkaline

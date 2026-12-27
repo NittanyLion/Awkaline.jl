@@ -4,9 +4,15 @@
 const COMMANDS = Dict{String,Any}()
 
 findcommand(name::String) = get(COMMANDS, name) do
+    # after a `|`, `@sed` is `sed` as `@awk` is `awk`, and `Awkaline.@diff` is `diff`
+    plain = macroless(name)
+    plain ≢ name && plain ∈ MACRONAMES && return COMMANDS[plain]
     startswith(name, '/') && dirname(name) ∈ ("/bin", "/usr/bin", "/usr/local/bin", "/sbin", "/usr/sbin") ?
         get(COMMANDS, basename(name), nothing) : nothing
 end
+
+"The name of a command without the `@` of its macro and the name of the package."
+macroless(name::AbstractString) = replace(name, r"^(?:Awkaline\.@|@Awkaline\.|@)" => "")
 
 macro command(names, body)
     list = names isa String ? [names] : names.args

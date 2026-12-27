@@ -1,4 +1,4 @@
-# `@awk`, and the function `awk`.
+# `@awk` and the macros of the other commands, and the functions `awk`, `sed` and `grep`.
 
 """
     ExitStatus
@@ -55,40 +55,107 @@ All of it is Julia code: awk itself, the small shell, and the commands that a pi
 The value is an [`ExitStatus`](@ref Awkaline.ExitStatus). See also [`awk`](@ref).
 """
 macro awk(args...)
-    if length(args) == 2 && args[1] isa Expr && args[1].head ≡ :(=) && args[1].args[1] ≡ :env
-        assignments, text = commandtext(args[1].args[2:2], __source__), commandtext(args[2:2], __source__)
-        return expandline(text::String, __source__, assignments::String)
-    end
-    text = commandtext(args, __source__)
-    text isa String && return expandline(text, __source__)
-    return :(awk($(map(esc, args)...)))
+    return commandmacro("awk", args, __source__)
 end
 
 """
-The command line that the macro was given, or `nothing` if the arguments are Julia
+    @sed [options] 'script' [file ...]
+    @sed [options] -e 'script' -f scriptfile [file ...]
+
+Run sed, the stream editor, with the options and all the commands of GNU sed. The line is
+written and read as the one after [`@awk`](@ref): quotes, file name patterns, redirections,
+pipes, and `\$name` and `\$(...)` for Julia variables and expressions.
+
+After `using Awkaline` and `Awkaline.install()`:
+
+    @sed 's/colour/color/g' notes.txt
+    @sed -n '/^BEGIN/,/^END/p' \$file | @grep -c .
+    @sed -i.bak -E 's/([0-9]+)-([0-9]+)/\\2-\\1/' *.txt
+
+Without `Awkaline.install()`, write `@sed raw"'s/a/b/' file"`, or use the function
+[`sed`](@ref). The value is an [`ExitStatus`](@ref Awkaline.ExitStatus). No process is started.
+"""
+macro sed(args...)
+    return commandmacro("sed", args, __source__)
+end
+
+"""
+    @grep [options] 'pattern' [file ...]
+    @grep [options] -e 'pattern' -f patternfile [file ...]
+
+Run grep, with the options of GNU grep that the manual lists. The line is written and read
+as the one after [`@awk`](@ref): quotes, file name patterns, redirections, pipes, and
+`\$name` and `\$(...)` for Julia variables and expressions.
+
+After `using Awkaline` and `Awkaline.install()`:
+
+    @grep -n 'TODO' *.jl
+    @grep -rlE 'colou?r' --include='*.txt' .
+    found = success(@grep -q \$word notes.txt)
+
+Without `Awkaline.install()`, write `@grep raw"-n 'TODO' file"`, or use the function
+[`grep`](@ref). The value is an [`ExitStatus`](@ref Awkaline.ExitStatus): 0 when a line was
+selected, 1 when none was, 2 after an error. No process is started.
+"""
+macro grep(args...)
+    return commandmacro("grep", args, __source__)
+end
+
+# The other commands are macros too. They are not exported: `Awkaline.@diff -u old new`.
+for name ∈ TOOLS
+    name ∈ BARENAMES && continue
+    text = """
+        Awkaline.@$name ...
+
+    Run the command `$name` of the small shell that comes with the package; the manual lists
+    its options. The line is written and read as the one after [`@awk`](@ref).
+
+    The macro is not exported, and a command line after it is read only when the name of the
+    package is there, after `Awkaline.install()`: `Awkaline.@$name ...`. Everywhere else, write
+    `Awkaline.@$name raw"..."`, or use the function `Awkaline$name`. The value is an
+    [`ExitStatus`](@ref Awkaline.ExitStatus). No process is started.
+    """
+    @eval @doc $text macro $(Symbol(name))(args...)
+        return commandmacro($name, args, __source__)
+    end
+end
+
+"The code for the macro of the command `name` with these arguments."
+function commandmacro(name::String, args, source::LineNumberNode)
+    if length(args) == 2 && args[1] isa Expr && args[1].head ≡ :(=) && args[1].args[1] ≡ :env
+        assignments, text = commandtext(args[1].args[2:2], source, name), commandtext(args[2:2], source, name)
+        return expandline(text::String, source, assignments::String, name)
+    end
+    text = commandtext(args, source, name)
+    text isa String && return expandline(text, source, "", name)
+    return name == "awk" ? :(awk($(map(esc, args)...))) : :(command($name, $(map(esc, args)...)))
+end
+
+"""
+The command line that the macro `@name` was given, or `nothing` if the arguments are Julia
 expressions for the words.
 """
-function commandtext(args, source::LineNumberNode)
+function commandtext(args, source::LineNumberNode, name::String = "awk")
     isempty(args) && return ""
     if length(args) == 1 && args[1] isa Expr && args[1].head ≡ :macrocall && args[1].args[end] isa String
-        name = args[1].args[1]
-        name = name isa GlobalRef ? name.name : name
-        name ∈ (Symbol("@raw_str"), Symbol("@cmd")) && return args[1].args[end]::String
+        literal = args[1].args[1]
+        literal = literal isa GlobalRef ? literal.name : literal
+        literal ∈ (Symbol("@raw_str"), Symbol("@cmd")) && return args[1].args[end]::String
     end
     # Julia has read the line without this package in front of its parser, and by chance
     # found it to be Julia: `'1'` is a character. The file still has the text.
-    line = originaltext(args, source)
+    line = originaltext(args, source, name)
     line ≡ nothing || return line
     all(x -> x isa AbstractString || (x isa Expr && x.head ≡ :string), args) && return nothing
     any(x -> x isa Char || x isa QuoteNode, args) && throw(ArgumentError(installed() ?
-        "@awk: Julia read this line before Awkaline.install() was called, and its text is lost; call it earlier" :
-        "@awk: a command line as in a shell needs Awkaline.install() before Julia reads the line, or " *
-        "AWKALINE_SYNTAX=1 in the environment when Awkaline is loaded; without them, write @awk raw\"...\""))
+        "@$name: Julia read this line before Awkaline.install() was called, and its text is lost; call it earlier" :
+        "@$name: a command line as in a shell needs Awkaline.install() before Julia reads the line, or " *
+        "AWKALINE_SYNTAX=1 in the environment when Awkaline is loaded; without them, write @$name raw\"...\""))
     return nothing
 end
 
 "The text of the line in the file, if it has the same arguments."
-function originaltext(args, source::LineNumberNode)
+function originaltext(args, source::LineNumberNode, name::String = "awk")
     file = source.file
     (file ≡ nothing || !isfile(string(file))) && return nothing
     text = read(string(file), String)
@@ -98,7 +165,8 @@ function originaltext(args, source::LineNumberNode)
         start > ncodeunits(text) && return nothing
     end
     stop = something(findnext('\n', text, start), ncodeunits(text) + 1)
-    while (r = findnext("@awk", text, start); r ≢ nothing && first(r) < stop)
+    pattern = Regex("@(?:Awkaline\\.)?$name\\b")
+    while (r = findnext(pattern, text, start); r ≢ nothing && first(r) < stop)
         start = last(r) + 1
         startsline(codeunits(text), start) || continue
         ex = plainparser()(String(SubString(text, first(r))), "none", 1, 0, :statement)[1]
@@ -111,9 +179,9 @@ function originaltext(args, source::LineNumberNode)
     return nothing
 end
 
-"The code that runs a command line, with the assignments in front of it."
-function expandline(text::String, source::LineNumberNode, assignments::String = "")
-    P = ShellParser(string(assignments, "awk ", text); julia = true)
+"The code that runs the command line of `name`, with the assignments in front of it."
+function expandline(text::String, source::LineNumberNode, assignments::String = "", name::String = "awk")
+    P = ShellParser(string(assignments, name, " ", text); julia = true)
     tree = try
         n = parseline(P)
         skiplines!(P)
@@ -121,7 +189,7 @@ function expandline(text::String, source::LineNumberNode, assignments::String = 
         n
     catch e
         e isa ShellSyntax || rethrow()
-        throw(ArgumentError("@awk: $(e.msg)"))
+        throw(ArgumentError("@$name: $(e.msg)"))
     end
     names = [:($name => $(juliavariable(name))) for name ∈ unique(P.names) if Base.isidentifier(name)]
     exprs = map(P.exprs) do (ex, word)
@@ -199,4 +267,95 @@ function awk(::Type{String}, args...; keywords...)
     out = IOBuffer()
     awk(args...; stdout = out, keywords...)
     return String(take!(out))
+end
+
+"""
+    Awkaline.command(name, args...; stdin, stdout, stderr, dir, env) -> ExitStatus
+    Awkaline.command(String, name, args...; stdin, stderr, dir, env) -> String
+
+Run the command `name` of the small shell that comes with the package, such as `"diff"` or
+`"sort"`, with these arguments, each of which is one word; an array gives one word for each
+element. The second form returns what the command prints. The keywords are those of
+[`awk`](@ref). No process is started.
+
+Each command that is a macro has a function of its own too, which is exported: `Awkaline`
+with the name of the command behind it, so that `Awkalinediff("-u", a, b)` is
+`Awkaline.command("diff", "-u", a, b)`.
+
+    Awkaline.command("diff", "-u", "old.txt", "new.txt")
+    sorted = Awkaline.command(String, "sort", "-n"; stdin = IOBuffer("10\\n9\\n"))
+"""
+function command(name::AbstractString, args...; stdin::IO = Base.stdin, stdout::IO = Base.stdout, stderr::IO = Base.stderr,
+                 dir::AbstractString = "", env = ENV)
+    words = String[name]
+    findcommand(words[1]) ≡ nothing && throw(ArgumentError("Awkaline has no command $name"))
+    for a ∈ args
+        t = shelltext(a)
+        t isa String ? push!(words, t) : append!(words, t)
+    end
+    W = World(stdin, stdout, stderr, String(dir), env)
+    sh = Shell(W; name = words[1])
+    code = interruptible() do
+        status = ending(() -> invoke(sh, words; functions = false), sh)
+        stdout isa IOBuffer && waitwriters(W.writers, stdout)
+        status
+    end
+    code < 0 && throw(InterruptException())
+    return ExitStatus(code, nothing)
+end
+function command(::Type{String}, name::AbstractString, args...; keywords...)
+    out = IOBuffer()
+    command(name, args...; stdout = out, keywords...)
+    return String(take!(out))
+end
+
+"""
+    sed(args...; stdin, stdout, stderr, dir, env) -> ExitStatus
+    sed(String, args...; stdin, stderr, dir, env) -> String
+
+Run sed with these arguments, each of which is one word of the command line; an array gives
+one word for each element. The second form returns what sed prints. The keywords are those
+of [`awk`](@ref).
+
+    sed("-n", "2,3p", "notes.txt")
+    text = sed(String, "s/a/b/g"; stdin = IOBuffer("banana\\n"))
+"""
+sed(args...; keywords...) = command("sed", args...; keywords...)
+sed(::Type{String}, args...; keywords...) = command(String, "sed", args...; keywords...)
+
+"""
+    grep(args...; stdin, stdout, stderr, dir, env) -> ExitStatus
+    grep(String, args...; stdin, stderr, dir, env) -> String
+
+Run grep with these arguments, each of which is one word of the command line; an array
+gives one word for each element. The second form returns what grep prints. The keywords
+are those of [`awk`](@ref). The status is 0 when a line was selected, 1 when none was, and
+2 after an error.
+
+    grep("-n", "TODO", ["a.jl", "b.jl"])
+    lines = grep(String, "-i", "error"; stdin = IOBuffer(text))
+"""
+grep(args...; keywords...) = command("grep", args...; keywords...)
+grep(::Type{String}, args...; keywords...) = command(String, "grep", args...; keywords...)
+
+# Each command has a function of its own as well: `Awkalinediff("-u", a, b)` is
+# `Awkaline.command("diff", "-u", a, b)`. A function `diff` here would stand in the way of
+# the one of Julia, so the name of the package goes in front, without a dot; no other
+# package has such names, and they are exported.
+for name ∈ TOOLS
+    f = Symbol("Awkaline", name)
+    text = """
+        $f(args...; stdin, stdout, stderr, dir, env) -> ExitStatus
+        $f(String, args...; stdin, stderr, dir, env) -> String
+
+    Run the command `$name` of the small shell that comes with the package: another way to
+    write [`Awkaline.command`](@ref)`("$name", args...)`. Each argument is one word, and an
+    array gives one word for each element; the second form returns what the command prints.
+    The keywords are those of [`awk`](@ref). No process is started.
+    """
+    @eval begin
+        @doc $text $f(args...; keywords...) = command($name, args...; keywords...)
+        $f(::Type{String}, args...; keywords...) = command(String, $name, args...; keywords...)
+        export $f
+    end
 end

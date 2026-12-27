@@ -6,6 +6,9 @@
 # the place where a shell would say that the command ends, and what the parser gets to
 # see is `@awk(raw"...")`. All other text is passed on as it is.
 #
+# The same holds for `@sed` and `@grep`, and for the macros of the other commands when
+# they are written with the name of the package, as in `Awkaline.@diff -u a b`.
+#
 # Loading the package does not do that: the parser is Julia's own until `install` is
 # called, or unless the environment variable `AWKALINE_SYNTAX` asks for it at load time.
 #
@@ -13,6 +16,27 @@
 # tokenizer in `Base.JuliaSyntax`, and the hooks for scripts below.
 
 const JS = Base.JuliaSyntax
+
+"""
+The commands that are macros too, besides `awk`: the programs of the small shell, and not
+the commands that only mean something within a shell, such as `cd` and `read`.
+"""
+const TOOLS = ("arch", "basename", "bash", "cat", "chmod", "cksum", "clear", "cmp", "comm", "cp", "cut", "dash", "date", "diff",
+               "dir", "dirname", "echo", "egrep", "env", "expand", "expr", "fgrep", "find", "fold", "gawk", "grep", "head",
+               "hostname", "id", "join", "ln", "logname", "ls", "mawk", "mkdir", "mktemp", "mv", "nawk", "nl", "nproc", "od",
+               "paste", "printenv", "printf", "pwd", "readlink", "realpath", "rev", "rm", "rmdir", "sed", "seq", "sh", "sleep",
+               "sort", "stty", "sync", "tac", "tail", "tee", "test", "touch", "tr", "tty", "uname", "uniq", "wc", "which",
+               "whoami", "xargs", "yes")
+"All commands that are macros."
+const MACRONAMES = Set{String}(("awk", TOOLS...))
+"""
+The macros that are exported. The hook reads a command line after these by their names
+alone; after the others only when the name of the package is there as well, so that a
+macro of another package with such a name is left alone.
+"""
+const BARENAMES = ("awk", "sed", "grep")
+"Text that every piece of code has in which the hook may have something to do."
+const MENTION = Regex("@(?:" * join(BARENAMES, '|') * ")\\b|@Awkaline\\.|Awkaline\\.@")
 
 const PARSER = Ref{Any}(nothing)            # what parsed Julia code before; nothing while the hook is not there
 const LOWERER = Ref{Any}(nothing)
@@ -35,18 +59,19 @@ struct Rewrite
 end
 
 """
-    rewriteawk(text, from) -> (text, replacements)
+    rewritelines(text, from) -> (text, replacements)
 
-Put the command lines after `@awk` into string literals, from byte `from` on.
+Put the command lines after `@awk` and the other macros into string literals, from byte
+`from` on.
 """
-function rewriteawk(text::String, from::Int = 1)
+function rewritelines(text::String, from::Int = 1)
     done = Rewrite[]
     head = from
-    while (i = findawk(text, head, from)) > 0
+    while ((i, at) = findmacro(text, head, from); i > 0)
         stop, complete = commandend(text, i)
         inside = codeunit(text, i - 1) == UInt8('(')
-        start = inside ? i : assignmentstart(text, findprev('@', text, i))
-        front = inside ? "" : start == i ? "(" : string("@awk(env = raw\"", Base.escape_raw_string(SubString(text, start, prevind(text, findprev('@', text, i)))), "\", ")
+        start = inside ? i : assignmentstart(text, at, i)
+        front = inside ? "" : start == i ? "(" : string(SubString(text, at, i - 1), "(env = raw\"", Base.escape_raw_string(SubString(text, start, prevind(text, at))), "\", ")
         literal = string(front, "raw\"", Base.escape_raw_string(SubString(text, i, stop)), !complete ? "" : inside ? "\"" : "\")")
         push!(done, Rewrite(start, ncodeunits(literal), stop - start + 1))
         text = string(SubString(text, 1, prevind(text, start)), literal, SubString(text, nextind(text, stop)))
@@ -61,36 +86,59 @@ const ASSIGNMENTS = r"(?:\b[A-Za-z_][A-Za-z_0-9]*=(?!=)(?:[^\s;|&<>()'\"\\]|\\.|
 const STATEMENTSTART = r"(?:^|[;(=?:>&|]|\b(?:begin|else|try|finally|return|quote)|@[\w.]+)[ \t]*$"
 
 """
-Where the assignments begin that stand in front of the `@awk` at byte `at` as in a shell, or
-the end of its name when there are none.
+Where the assignments begin that stand in front of the macro at byte `at` as in a shell, or
+`i`, the byte after its name, when there are none.
 """
-function assignmentstart(text::String, at::Int)
+function assignmentstart(text::String, at::Int, i::Int)
     line = something(findprev('\n', text, at), 0) + 1
     m = Base.match(ASSIGNMENTS, SubString(text, line, prevind(text, at)))
-    if m ≡ nothing || !occursin(STATEMENTSTART, SubString(text, line, prevind(text, line + m.offset - 1)))
-        return last(findnext("awk", text, at)) + 1
-    end
+    (m ≡ nothing || !occursin(STATEMENTSTART, SubString(text, line, prevind(text, line + m.offset - 1)))) && return i
     return line + m.offset - 1
 end
 
-"The byte where the first command line after an `@awk` from `head` on begins, or 0."
-function findawk(text::String, head::Int, from::Int)
+"""
+The byte where the first command line after one of the macros from `head` on begins, and
+the byte where that macro begins, with the name of the package if it is there; or `(0, 0)`.
+"""
+function findmacro(text::String, head::Int, from::Int)
     b = codeunits(text)
-    occursin("awk", SubString(text, head)) || return 0
+    occursin(MENTION, SubString(text, head)) || return (0, 0)
     before = 1:0
     for t ∈ JS.tokenize(SubString(text, from))
         r = Int(first(t.range))+from-1:Int(last(t.range))+from-1
         isempty(r) && continue
-        if first(r) ≥ head && length(r) == 3 && view(b, r) == b"awk" && length(before) == 1 && last(before) == first(r) - 1 &&
-           (b[first(before)] == UInt8('@') || endswith(SubString(text, 1, last(before)), "@Awkaline."))
+        if first(r) ≥ head && length(before) == 1 && last(before) == first(r) - 1 && (at = macrostart(text, r)) > 0
             i = last(r) + 1
-            startsline(b, i) && return i
+            startsline(b, i) && return (i, at)
             # `@awk(...)` as well, when that is not a call that Julia can read
-            i < length(b) && b[i] == UInt8('(') && isfailure(plainparser()(text, "none", 1, i - 1, :atom)[1]) && return i + 1
+            i < length(b) && b[i] == UInt8('(') && isfailure(plainparser()(text, "none", 1, i - 1, :atom)[1]) && return (i + 1, at)
         end
         before = r
     end
-    return 0
+    return (0, 0)
+end
+
+"""
+Where the macro begins whose name is at the bytes `r`, which stand right behind an `@` or
+a dot: at `@name`, `Awkaline.@name` or `@Awkaline.name`. 0 if that is not a macro after
+which the hook reads a command line.
+"""
+function macrostart(text::String, r::UnitRange{Int})
+    b = codeunits(text)
+    p = first(r) - 1
+    b[p] == UInt8('@') || b[p] == UInt8('.') || return 0
+    name = String(b[r])
+    name ∈ MACRONAMES || return 0
+    if b[p] == UInt8('.')
+        return endswith(SubString(text, 1, p), "@Awkaline.") ? p - 9 : 0
+    end
+    front = SubString(text, 1, prevind(text, p))
+    if endswith(front, "Awkaline.")
+        rest = SubString(front, 1, prevind(front, ncodeunits(front) - 8))
+        c = isempty(rest) ? ' ' : last(rest)
+        isletter(c) || isnumeric(c) || c == '_' || return p - 9
+    end
+    return name ∈ BARENAMES ? p : 0
 end
 
 "Whether what follows `@awk` is a command line, and not something that Julia understands."
@@ -153,8 +201,8 @@ end
 function parsehook(code, filename, lineno, offset, options)
     parser = PARSER[]
     text = code isa Core.SimpleVector ? unsafe_string(code[1]::Ptr{UInt8}, code[2]::Int) : String(code)::String
-    occursin("awk", text) || return parser(code, filename, lineno, offset, options)
-    new, done = rewriteawk(text, offset + 1)
+    occursin(MENTION, text) || return parser(code, filename, lineno, offset, options)
+    new, done = rewritelines(text, offset + 1)
     isempty(done) && return parser(code, filename, lineno, offset, options)
     ex, stop = parser(new, filename, lineno, offset, options)
     return Core.svec(ex, oldoffset(Int(stop), done))
@@ -182,6 +230,10 @@ Such a line is not Julia syntax, and **loading the package does not change how J
 code**: without `install` the lines above are a `ParseError`. `install` puts this package in
 front of Julia's parser for the rest of the session. Text with `@awk` and a command line
 behind it is made into `@awk(raw"...")`; all other code reaches Julia's parser as it is.
+
+The same holds for `@sed` and `@grep`. The macros of the other commands are not exported,
+and a command line after one of them is read only when the name of the package is there:
+`Awkaline.@diff -u old new`. A macro `@diff` of another package is left alone.
 
 Call it once, after `using Awkaline` and before Julia reads the first such line:
 
@@ -253,10 +305,10 @@ The statements of a file and the number of the first one that Julia cannot read 
 itself, if it becomes readable with this package; else nothing.
 """
 function unread(text::String, filename::String)
-    occursin("awk", text) || return nothing
+    occursin(MENTION, text) || return nothing
     plain = statements(plainparser()(text, filename, 1, 0, :all)[1])
     isempty(plain) || isfailure(plain[end][2]) || return nothing
-    ours = statements(plainparser()(rewriteawk(text)[1], filename, 1, 0, :all)[1])
+    ours = statements(plainparser()(rewritelines(text)[1], filename, 1, 0, :all)[1])
     k = length(plain)
     return k ≤ length(ours) && !isfailure(ours[k][2]) ? (ours, k) : nothing
 end
@@ -376,8 +428,8 @@ Julia before 1.13 in which `install` was called from within another statement.
 """
 function explain(path::AbstractString, nested::Bool = false)
     printstyled(stderr, "Warning: "; color = :yellow, bold = true)
-    println(stderr, "Julia has read ", path, " before Awkaline.install() was called, and stops at the first line with ",
-            "@awk that is not Julia syntax. ", nested ?
+    println(stderr, "Julia has read ", path, " before Awkaline.install() was called, and stops at the first command line ",
+            "after @awk or another of its macros that is not Julia syntax. ", nested ?
             "On Julia before 1.13, call Awkaline.install() as a statement of its own in the script." :
             "Call Awkaline.install() before that file is included.")
 end
