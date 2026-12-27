@@ -1,6 +1,6 @@
 name = "Awkaline"
 uuid = "1637c927-e21a-4d7b-9ee8-52e69fe724e3"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Joris Pinkse <pinkse@gmail.com>"]
 
 [deps]
