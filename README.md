@@ -9,6 +9,24 @@
 Awk in Julia. After `using Awkaline` and `Awkaline.install()`, type `@awk` where you would type `awk` in a
 shell; the rest of the line is the same.
 
+The main purpose of this package is to provide the compact and convenient Awk syntax for tasks that suit Awk inside Julia code.  The `@awk` macro expands to a call to an awk interpreter written in Julia.
+
+The package provides a macro `@awk` and a function `awk`.  By default, the macro can be used on raw strings, something like
+```julia
+using Awkaline
+@awk raw"'{ print $1 }' file"
+```
+Calling `Awkaline.install()` (or setting the environment variable `AWKALINE_SYNTAX` to 1 before the package is loaded) obviates the need for raw strings, i.e.
+```julia
+using Awkaline
+Awkaline.install()
+@awk '{ print $1 }' file
+```
+works also. Without calling `Awkaline.install()` first, such a line produces a ParseError unless the line happens to be valid Julia code.
+
+
+## Examples
+
 ```julia
 using Awkaline
 Awkaline.install()          # once; without it the lines below are not Julia syntax
@@ -20,15 +38,7 @@ Awkaline.install()          # once; without it the lines below are not Julia syn
 LC_ALL=C @awk '{ print length($0) }' data.txt
 ```
 
-> [!IMPORTANT]
-> **Call `Awkaline.install()` first.** A line such as `@awk '{ print $1 }' file` is not Julia syntax, and
-> loading the package does not change how Julia reads code. `Awkaline.install()` does: it puts the package in
-> front of Julia's parser for the rest of the session. Without it such a line is a `ParseError`.
->
-> To have that done whenever the package is loaded, set the environment variable **`AWKALINE_SYNTAX=1`**.
->
-> `@awk raw"..."`, ``@awk `...` `` and the function `awk` are plain Julia and need neither. The details are
-> under [`Awkaline.install()` and `AWKALINE_SYNTAX`](#awkalineinstall-and-awkaline_syntax) below.
+## Dialect
 
 The language is that of GNU Awk 5.3.2, so POSIX awk and the extensions of gawk. Everything is written in
 Julia: the interpreter, the regular expressions, and also the small shell and the commands behind
@@ -199,8 +209,7 @@ because starting it would take a process.
   environment asks for another one.
 * `--help`, `--version` and `--copyright` show texts of this package.
 
-`for (k in array)` goes through an array in the same order as gawk does. The package was tried on Linux, with Julia 1.10,
-1.12 and 1.13.
+`for (k in array)` goes through an array in the same order as gawk does. 
 
 ## Tests
 
