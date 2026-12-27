@@ -2,7 +2,7 @@
 
 <p align="center"><img src="great_auk.jpg" width="500" alt="Two great auks by a rocky shore, from John James Audubon's Birds of America"></p>
 
-**This README describes version 0.1.1, which has not yet been registered.  The registered version only provides `@awk` and `awk`**
+**This README describes version 0.1.1, which has not yet been registered.  The registered version only provides `@awk` and `awk`.**
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://NittanyLion.github.io/Awkaline.jl/stable/)
 [![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://NittanyLion.github.io/Awkaline.jl/dev/)
