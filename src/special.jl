@@ -79,6 +79,8 @@ resetfnr!(I::Interp{Float64}) = (I.fnr = 0; nothing)
         w = settle(I, v)
         w.tag == T_STR && w.obj ∉ ("0", "1", "2", "3", "r", "w", "rw", "wr") &&
             warn(I, "BINMODE value `$(w.obj)' is invalid, treated as 3")
+        I.binmode = I.opts.traditional ? 0 : w.tag ≠ T_STR ? clamp(toint(I, tonum(I, w)), 0, 3) :
+                    (k = findfirst(==(w.obj), ("1", "2", "3", "r", "w", "rw")); k ≡ nothing ? (w.obj == "0" ? 0 : 3) : mod1(k, 3))
     elseif id == S_FPAT
         getnf(I)
         c.val = v

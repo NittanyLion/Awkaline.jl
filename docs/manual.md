@@ -556,6 +556,26 @@ b
 To describe the fields themselves instead of what is between them, set `FPAT`; for fields of a fixed width, see
 [columns of a fixed width](#columns-of-a-fixed-width).
 
+A text file from Windows ends its lines with `\r\n`. The record still ends at the `\n`, on every system, Windows
+included, so the `\r` stays at the end of the record: glued to the last field, or a field of its own when a blank
+comes before it. To drop the `\r`, make it part of `RS`:
+
+```julia
+text = "a b \r\nc d \r"
+@awk '{ print NF }' <<< $text
+@awk -v 'RS=\r?\n' '{ print NF }' <<< $text
+```
+
+```text
+3
+3
+2
+2
+```
+
+With `--csv` the `\r` is dropped without that. To have it dropped from all that `awk`, `sed` and `grep` read, see
+[the line ends of Windows](#the-line-ends-of-windows).
+
 ### Values
 
 A value is a number or a string, and it changes from one into the other as needed: `"3 apples" + 1` is 4. A variable
@@ -822,7 +842,7 @@ A program sets these to change what awk does:
 | `CONVFMT`, `OFMT` | the format for numbers in strings and in `print` | `"%.6g"` |
 | `SUBSEP` | what joins the parts of an index `a[i, j]` | `"\034"` |
 | `IGNORECASE` | if not 0, upper and lower case are the same in matches and comparisons | `0` |
-| `BINMODE`, `LINT`, `TEXTDOMAIN` | binary files, warnings as with `-L`, translations | |
+| `BINMODE`, `LINT`, `TEXTDOMAIN` | which [line ends of Windows](#the-line-ends-of-windows) to leave alone, warnings as with `-L`, translations | |
 | `PREC`, `ROUNDMODE` | the precision and the rounding of numbers with `-M` | `53`, `"N"` |
 
 The last of `FS`, `FPAT` and `FIELDWIDTHS` that was set is the one that counts.
@@ -1160,6 +1180,70 @@ msgstr ""
 
 ```
 
+### The line ends of Windows
+
+The builds of GNU Awk, sed and grep for Windows read `\r\n` as `\n`, and write `\n` as `\r\n`. This package does
+neither, on any system, so that a line gives the same output everywhere. The variable `AWKALINE_CRLF` of the
+environment asks for it:
+
+| `AWKALINE_CRLF` | `awk`, `sed` and `grep` |
+|---|---|
+| not set, or empty | read and write the bytes as they are |
+| `read` | drop the `\r` of each `\r\n` that they read |
+| `write` | write `\r\n` for each `\n` |
+| `both` | do the two |
+
+Any other value is an error. The variable does the same on every system: to have it on Windows alone, set it there.
+It is a variable like those of [section 10](#10-the-environment). Set it in the surroundings of Julia, with
+`ENV["AWKALINE_CRLF"] = "read"` for the rest of a session, with `withenv` for some lines, with an assignment in
+front of one command, or with the keyword `env` of the functions.
+
+```julia
+write("windows.txt", "one two \r\nthree four \r\n")
+@awk '{ print NF }' windows.txt
+AWKALINE_CRLF=read @awk '{ print NF }' windows.txt
+withenv("AWKALINE_CRLF" => "read") do
+    @sed -n 's/ *$/./p' windows.txt
+    @grep -c ' $' windows.txt
+    @awk -v BINMODE=1 'END { print NF }' windows.txt
+end
+AWKALINE_CRLF=both @sed -i 's/one/1/' windows.txt
+println(repr(read("windows.txt", String)))
+```
+
+```text
+3
+3
+2
+2
+one two.
+three four.
+2
+3
+"1 two \r\nthree four \r\n"
+```
+
+* **What is read** without its `\r`: files, the standard input, and the output of a command, as after a `|` and in
+  `"command" | getline`. Not what comes from the network. A `\r` that no `\n` follows stays.
+* **What is written** with `\r\n`: files, and the standard output of the line. Not what goes through a pipe to
+  another command, so between the commands of a line the lines end in `\n`.
+* **The other commands**, such as `cat`, `sort`, `cut` and `wc`, read and write the bytes as they are, whatever the
+  variable says.
+* With `read` alone, `sed -i` writes the file back with `\n` at the end of its lines. `both` keeps the `\r\n`.
+* A Control-Z does not end a file, as it does for GNU grep on Windows.
+
+A command can take it back, with what the GNU tools have for that. Without `AWKALINE_CRLF` these do nothing, as on
+Linux.
+
+| command | leaves the bytes alone with |
+|---|---|
+| `awk` | `BINMODE`: `1` or `"r"` for what is read, `2` or `"w"` for what is written, `3` or `"rw"` for the two |
+| `sed` | `-b`, `--binary` |
+| `grep` | `-U`, `--binary` |
+
+A file follows the value that `BINMODE` has when it is opened. The standard input and output follow the value that it
+had when the program began, so set it with `-v BINMODE=1` for them.
+
 ## 8. Libraries
 
 These come with the package. `-l name` or `@load "name"` loads one of them.
@@ -1281,7 +1365,7 @@ in silence. Where nothing is said, a command does what the one of GNU does.
 | `od` | `-A -t -N -j -v -w --endian`, and the letters `-a -b -c -d -f -i -l -o -s -x` |
 | `paste` | `-d -s -z` |
 | `rev` `tac` | none |
-| `sed` | `-n -E -r -e -f -i[SUFFIX] -s -u -z -l N --sandbox`, and all commands of GNU sed |
+| `sed` | `-n -E -r -e -f -i[SUFFIX] -s -u -z -b -l N --sandbox`, and all commands of GNU sed |
 | `seq` | `-s -f -w` |
 | `sort` | `-b -d -f -g -h -i -M -n -R -r -V -c -C -k -m -o -s -t -u -z -S -T --sort --check --parallel --batch-size` |
 | `tee` | `-a -i` |
@@ -1339,6 +1423,7 @@ in silence. Where nothing is said, a command does what the one of GNU does.
 | `GAWK_READ_TIMEOUT` | how many milliseconds to wait for input |
 | `GAWK_SOCK_RETRIES`, `GAWK_MSEC_SLEEP` | how often to try a connection, and the pause in between |
 | `HOME`, `TMPDIR` | your home folder for `~` and `cd`, the folder for `mktemp` |
+| `AWKALINE_CRLF` | `read`, `write` or `both`: what `awk`, `sed` and `grep` do with [the line ends of Windows](#the-line-ends-of-windows) |
 | `AWKALINE_SYNTAX` | if `1`, `true`, `yes` or `on` when the package is loaded, loading it calls `Awkaline.install()` |
 
 `@awk` takes them from `ENV`, or from an assignment in front of it; `awk(...)` also from its keyword `env`.
@@ -1398,6 +1483,9 @@ The package follows version 5.3.2. What is different:
 * `%#g` keeps the zeros at the end, as the C standard asks. GNU Awk leaves that to the C library, and some drop them.
 * In a few regular expressions with `^` or `$` in a repeated group, such as `(^a)*`, GNU Awk gives different answers in different
   places. Here the anchor always counts.
+* A `\r` before the end of a line stays in the record on every system, and `BINMODE` does nothing, as with GNU Awk on
+  Linux. GNU Awk for Windows, in its MinGW build, drops the `\r` unless `BINMODE` says otherwise. To have that here, set
+  `AWKALINE_CRLF`, see [the line ends of Windows](#the-line-ends-of-windows).
 
 It was tried on Linux, with Julia 1.10, 1.12 and 1.13.
 

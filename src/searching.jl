@@ -181,6 +181,7 @@ const GREPOPTIONS = Dict("extended-regexp" => 'E', "fixed-strings" => 'F', "basi
 
 @command ("grep", "egrep", "fgrep") attempt(C) do
     opts, args = takeoptions(C, "EFGPviycnlLqsowxhHrRabZzIU", "emABCfd", GREPOPTIONS; number = 'C', valuedlong = "\1\2\3\4\6", optionallong = "\a")
+    crlf = textmode!(C, has(opts, 'U'))
     lastgiven(opts, "\a") == '\a' && value(opts, '\a') == "always" && throw(CommandError("--color=always: not supported"))
     texts = String[]
     for (c, x) ∈ (c => x for c ∈ "ef" for x ∈ get(opts, c, String[]))
@@ -380,7 +381,7 @@ const GREPOPTIONS = Dict("extended-regexp" => 'E', "fixed-strings" => 'F', "basi
     status = 0
     for f ∈ (limit == 0 ? String[] : isempty(files) ? ["-"] : files)
         silent && found && break                # with `-q` one line is enough
-        status = max(status, eachinput(look, quiet, [f]))
+        status = max(status, eachinput(look, quiet, [f]; text = crlf & 1 ≠ 0))
     end
     silent && found ? 0 : status ≠ 0 || failed ? 2 : found ? 0 : 1
 end
@@ -756,9 +757,10 @@ function sedlisting(s::String, width::Int)
 end
 
 @command "sed" attempt(C) do
-    opts, args = takeoptions(C, "nErsuz", "efl", Dict("quiet" => 'n', "silent" => 'n', "regexp-extended" => 'E', "expression" => 'e', "file" => 'f',
-        "separate" => 's', "null-data" => 'z', "zero-terminated" => 'z', "unbuffered" => 'u', "line-length" => 'l', "in-place" => 'i', "sandbox" => '\1');
-        optional = "i", optionallong = "i")
+    opts, args = takeoptions(C, "nErsuzb", "efl", Dict("quiet" => 'n', "silent" => 'n', "regexp-extended" => 'E', "expression" => 'e', "file" => 'f',
+        "separate" => 's', "null-data" => 'z', "zero-terminated" => 'z', "unbuffered" => 'u', "line-length" => 'l', "in-place" => 'i', "sandbox" => '\1',
+        "binary" => 'b'); optional = "i", optionallong = "i")
+    crlf = textmode!(C, has(opts, 'b'))
     pieces = Tuple{String,Any}[]
     given = Dict('e' => copy(get(opts, 'e', String[])), 'f' => copy(get(opts, 'f', String[])))
     for c ∈ get(opts, '\0', String[])
@@ -814,7 +816,7 @@ end
                         status = 2
                         continue
                     end
-                    R = Reader(name, src, src ≢ C.in)
+                    R = Reader(name, src, src ≢ C.in; text = crlf & 1 ≠ 0)
                 end
                 s = nextline!(C, R, stop)
                 s ≢ nothing && return (push!(queue, (s, R.partial, R.name)); true)
@@ -874,7 +876,8 @@ end
             has(opts, 'u') && flushwriter!(out.out)
         end
         function save(name, s)
-            sinks[name] ≡ nothing ? emit(s) : (write(sinks[name], s, ending); flush(sinks[name]))
+            sinks[name] ≡ nothing ? emit(s) :
+                (write(sinks[name], crlf & 2 ≠ 0 ? replace(s * ending, "\n" => "\r\n") : s * ending); flush(sinks[name]))
         end
         function execute(command)
             flushwriter!(out.out)
@@ -1006,11 +1009,12 @@ end
                     replaced = false
                 elseif k == 'r'
                     data = c.text == "/dev/stdin" ? readall(C.in) : (x = wholefile(C, c.text == "-" ? "./-" : c.text); x isa Int ? "" : String(x))
+                    crlf & 1 ≠ 0 && (data = replace(data, "\r\n" => "\n"))
                     isempty(data) || push!(later, data)
                 elseif k == 'R'
                     F = get!(sources, c.text) do
                         src = openinput(inner(C), c.text)
-                        src isa Int ? nothing : Reader(c.text, src, src ≢ C.in)
+                        src isa Int ? nothing : Reader(c.text, src, src ≢ C.in; text = crlf & 1 ≠ 0)
                     end
                     t = F ≡ nothing ? nothing : nextline!(C, F, stop)
                     t ≡ nothing || push!(later, (t,))
@@ -1048,7 +1052,7 @@ end
                 draft = joinpath(dirname(path), "sed" * randomletters(6))
                 io = openoutput(inner(C), draft, false)
                 io isa Int && throw(CommandError("couldn't open temporary file $draft: $(errortext(io))", 4))
-                out = Invocation(C.name, C.args, C.in, Writer(draft, io), C.err, C.sh)
+                out = Invocation(C.name, C.args, C.in, Writer(draft, io; crlf = crlf & 2 ≠ 0), C.err, C.sh)
                 try
                     edit([name])
                     flushwriter!(out.out)

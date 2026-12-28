@@ -108,6 +108,9 @@ end
    not touch files or run commands there is `--sandbox`.
 9. **Commands that only mean something inside a shell are not macros or functions:** `cd`, `read`, `exit`,
    `export`. Use them within a line, as in `system("cd out && ls")`, or use Julia.
+10. **A `\r\n` at the end of a line keeps its `\r`, on Windows too.** For files from Windows, set
+    `AWKALINE_CRLF=read` in the environment (`ENV`, `withenv`, in front of the command, or the keyword `env`):
+    then `awk`, `sed` and `grep` drop it. `write` makes them write `\r\n`, `both` does the two.
 
 The manual, `docs/manual.md`, has everything: the line after `@awk`, the options, the language, the functions, the
 libraries, and the shell with its commands.

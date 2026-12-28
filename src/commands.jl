@@ -82,6 +82,7 @@ end
 
 "Return what was read too much, for the next command that reads the same input."
 function giveback!(R::Reader)
+    R.held && (R.held = false; R.stop += 1)
     left = R.stop - R.pos
     src = R.src
     left > 0 || return
@@ -90,18 +91,18 @@ function giveback!(R::Reader)
         prepend!(empty!(src.data), [data; src.data[src.pos+1:end]])
         src.pos = 0
     elseif src isa IOStream || src isa IOBuffer
-        try seek(src, position(src) - left) catch end
+        try seek(src, position(src) - (R.text ? rawlength(src, left) : left)) catch end
     end
     R.pos = R.stop
     return
 end
 
 "Call `f` with a reader for each file; `-` and no file at all mean the standard input."
-function eachinput(f, C::Invocation, files::Vector{String}; trouble = (name, why) -> "$name: $why")
+function eachinput(f, C::Invocation, files::Vector{String}; trouble = (name, why) -> "$name: $why", text::Bool = false)
     status = 0
     for name ∈ (isempty(files) ? ["-"] : files)
         if name == "-"
-            R = Reader("-", C.in, false)
+            R = Reader("-", C.in, false; text)
             f(R)
             giveback!(R)
             continue
@@ -112,7 +113,7 @@ function eachinput(f, C::Invocation, files::Vector{String}; trouble = (name, why
             status = 1
             continue
         end
-        R = Reader(name, src, src ≢ C.in)
+        R = Reader(name, src, src ≢ C.in; text)
         try
             f(R)
         finally
@@ -122,6 +123,18 @@ function eachinput(f, C::Invocation, files::Vector{String}; trouble = (name, why
     return status
 end
 cannotopen(name, why) = "cannot open '$name' for reading: $why"
+
+"""
+What `AWKALINE_CRLF` asks of a command, see `crlfmode`; nothing when an option of the command says `binary`.
+The standard output of the command is set up for it.
+"""
+function textmode!(C::Invocation, binary::Bool)
+    mode = crlfmode(environment(C.sh))
+    mode < 0 && throw(CommandError(CRLFVALUES))
+    binary && (mode = 0)
+    C.out.crlf = mode & 2 ≠ 0 && crlfsink(C.out.dst)
+    return mode
+end
 
 "All lines of the files."
 function alllines(C::Invocation, files::Vector{String}, stop::UInt8 = 0x0a; keywords...)

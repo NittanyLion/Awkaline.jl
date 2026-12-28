@@ -239,6 +239,11 @@ because starting it would take a process.
 * `strftime` has the names of months and days in English, and in the language of Julia's own process when the
   environment asks for another one.
 * `--help`, `--version` and `--copyright` show texts of this package.
+* What the GNU tools for Windows do with the ends of lines, unless you ask for it: a `\r` before the end of a line
+  stays in the record on every system, Windows included. `-v 'RS=\r?\n'` drops it for one program. With
+  `AWKALINE_CRLF=read` in the environment, `awk`, `sed` and `grep` drop it from all that they read, and with
+  `write` or `both` they write `\r\n`; see [the line ends of Windows](docs/manual.md#the-line-ends-of-windows) in
+  the manual.
 
 `for (k in array)` goes through an array in the same order as gawk does. 
 

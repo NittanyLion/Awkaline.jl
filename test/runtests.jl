@@ -16,6 +16,7 @@ const parserafterloading = Core._parse
     @testset "time zones" begin include("zones.jl") end
     @testset "network" begin include("network.jl") end
     @testset "function" begin include("function.jl") end
+    @testset "line ends of Windows" begin include("crlf.jl") end
     @testset "macro" begin include("macro.jl") end
     @testset "hooks" begin include("hooks.jl") end
     include("manual.jl")

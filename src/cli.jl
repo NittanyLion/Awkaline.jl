@@ -478,6 +478,11 @@ function checkoptions!(W::World, name::String, C::CommandLine)
         throw(Finished(2))
     end
     o.bytemode |= bytelocale(W.env)
+    o.crlf = crlfmode(W.env)
+    if o.crlf < 0
+        printerr(W, "$name: fatal: $CRLFVALUES\n")
+        throw(Finished(2))
+    end
     return
 end
 
@@ -539,7 +544,9 @@ function runcommand(I::Interp{N}, C::CommandLine, args::Vector{String}) where {N
     loadextensions!(I)
     counted = compileprogram!(I)
     opts.traditional || initidentifiers!(I)
-    I.out = Writer("/dev/stdout", W.stdout; eachprint = isterminal(W.stdout), owned = false)
+    opts.stdcrlf = opts.crlf & ~I.binmode
+    I.out = Writer("/dev/stdout", W.stdout; eachprint = isterminal(W.stdout), owned = false,
+                   crlf = opts.stdcrlf & 2 ≠ 0 && crlfsink(W.stdout))
     try
         run!(I)
     catch e

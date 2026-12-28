@@ -169,8 +169,10 @@ mutable struct Reader
     owned::Bool                             # to be closed with the reader
     const records::Bool                     # the source gives whole records
     partial::Bool                           # the last line has no newline
+    const text::Bool                        # the `\r` of `\r\n` is dropped, see `crlfmode`
+    held::Bool                              # a `\r` at the end of what was read waits behind `stop` for what follows it
 end
-function Reader(name::String, src, owned::Bool = true)
+function Reader(name::String, src, owned::Bool = true; text::Bool = false)
     size = 65536
     if src isa IOStream
         len = try filesize(src) catch; 0 end
@@ -180,11 +182,91 @@ function Reader(name::String, src, owned::Bool = true)
     end
     buf = Vector{UInt8}(undef, size)
     buf[1] = 0x0a
-    return Reader(name, src, buf, 1, 1, false, true, 0, nothing, nothing, owned, src isa RecordSource, false)
+    records = src isa RecordSource
+    return Reader(name, src, buf, 1, 1, false, true, 0, nothing, nothing, owned, records, false, text && !records, false)
 end
+
+"""
+What the variable `AWKALINE_CRLF` of an environment asks of `awk`, `sed` and `grep`: 1 to drop the `\\r` of
+`\\r\\n` from what they read, 2 to write `\\r\\n` for `\\n`, 3 for both, and 0, the usual, for neither. A value
+that it cannot have gives -1.
+"""
+function crlfmode(env)
+    text = get(env, "AWKALINE_CRLF", "")
+    return isempty(text) ? 0 : text == "read" ? 1 : text == "write" ? 2 : text == "both" ? 3 : -1
+end
+const CRLFVALUES = "AWKALINE_CRLF can be `read', `write' or `both'"
+
+"Whether `\\n` is to be written as `\\r\\n` there: not in a pipe between two commands, and not to the network."
+crlfsink(dst) = !(dst isa Union{MemPipe,NullIO,ClosedIO,Connection,Mirror})
 
 "Get more data; returns false when there is none."
 function fillbuffer!(R::Reader)
+    R.text || return fillraw!(R)
+    R.eof && return false
+    while true
+        back = R.held ? 1 : 0                   # the `\r` that was kept back counts again
+        R.held = false
+        R.stop += back
+        seen = R.stop - R.pos - back
+        fillraw!(R) || return back > 0          # at the end it is a byte like any other
+        dropreturns!(R, R.pos + seen)
+        R.stop - R.pos > seen && return true
+    end
+end
+
+"Take the `\\r` out of each `\\r\\n` from the offset `from` on. One at the very end is kept back until more is known."
+function dropreturns!(R::Reader, from::Int)
+    buf = R.buf
+    stop = R.stop
+    w = stop
+    GC.@preserve buf begin
+        p = pointer(buf)
+        i = findbyte(p, stop, from, 0x0d)
+        w = i                                   # where the next byte that stays goes
+        while i < stop
+            if i + 1 < stop && unsafe_load(p, i + 2) == 0x0a
+                i += 1
+            else
+                unsafe_store!(p, 0x0d, w + 1)
+                w += 1
+                i += 1
+            end
+            j = findbyte(p, stop, i, 0x0d)
+            j > i && w < i && copyto!(buf, w + 1, buf, i + 1, j - i)
+            w += j - i
+            i = j
+        end
+    end
+    R.stop = w
+    if w > from && buf[w] == 0x0d
+        R.stop = w - 1
+        R.held = true
+    end
+    return
+end
+
+"""
+How many bytes before the position of `src` became the last `n` bytes of a reader that drops the `\\r` of
+`\\r\\n`.
+"""
+function rawlength(src, n::Int)
+    at = position(src)
+    data = try
+        seek(src, max(0, at - 2n))
+        read(src, at - max(0, at - 2n))
+    finally
+        seek(src, at)
+    end
+    i = length(data)
+    while n > 0 && i > 0
+        i -= data[i] == 0x0a && i > 1 && data[i-1] == 0x0d ? 2 : 1
+        n -= 1
+    end
+    return length(data) - i
+end
+
+function fillraw!(R::Reader)
     R.eof && return false
     left = R.stop - R.pos
     if R.pos > 1
@@ -443,23 +525,38 @@ mutable struct Writer
     eachprint::Bool                         # write after every print statement
     const owned::Bool
     const reversed::Bool                    # turn every piece of output around
+    crlf::Bool                              # write `\n` as `\r\n`, see `crlfmode`
 end
 const WRITESIZE = 65536
-Writer(name::String, dst; limit::Int = WRITESIZE, eachprint::Bool = false, owned::Bool = true, reversed::Bool = false) =
-    Writer(name, dst, sizehint!(UInt8[], 1024), limit, eachprint, owned, reversed)
+Writer(name::String, dst; limit::Int = WRITESIZE, eachprint::Bool = false, owned::Bool = true, reversed::Bool = false,
+       crlf::Bool = false) = Writer(name, dst, sizehint!(UInt8[], 1024), limit, eachprint, owned, reversed, crlf)
+
+"The bytes of `buf` with `\\r\\n` for each `\\n`."
+function withreturns(buf::Vector{UInt8})
+    n = length(buf)
+    lines = count(==(0x0a), buf)
+    lines == 0 && return buf
+    out = Vector{UInt8}(undef, n + lines)
+    w = 0
+    @inbounds for b ∈ buf
+        b == 0x0a && (out[w += 1] = 0x0d)
+        out[w += 1] = b
+    end
+    return out
+end
 
 "Pass on what is in the buffer; throws an exception when that fails."
 function flushwriter!(w::Writer, deep::Bool = true)
-    n = length(w.buf)
-    if n > 0
-        buf = w.buf
+    if !isempty(w.buf)
+        buf = w.crlf ? withreturns(w.buf) : w.buf
+        n = length(buf)
         k = try
             GC.@preserve buf unsafe_write(w.dst, pointer(buf), UInt(n))
         catch
-            empty!(buf)
+            empty!(w.buf)
             rethrow()
         end
-        empty!(buf)
+        empty!(w.buf)
         w.dst isa IOStream && k ≠ n && throw(SystemError("write", Libc.errno()))
     end
     deep && w.dst isa IOStream && flush(w.dst)
@@ -598,6 +695,15 @@ function createfile(path::String, mode::Int)
 end
 
 """
+Whether what the program opens now is read without the `\\r` of `\\r\\n`. `AWKALINE_CRLF` asks for it, and
+`BINMODE` can take it back, for standard input only before the program begins.
+"""
+textin(I::Interp, src) = I.opts.crlf ≠ 0 && !(src isa Connection) &&
+                         (src ≡ I.world.stdin ? I.opts.stdcrlf : I.opts.crlf & ~I.binmode) & 1 ≠ 0
+"The same for what is written, with `\\r\\n` for `\\n`."
+textout(I::Interp, dst) = I.opts.crlf ≠ 0 && (I.opts.crlf & ~I.binmode) & 2 ≠ 0 && crlfsink(dst)
+
+"""
 The stream for a redirection of `print` or `getline`, opened if need be. Returns
 `nothing` when that fails and the program goes on.
 """
@@ -618,8 +724,9 @@ function redirect!(I::Interp, name::String, kind::Int; reads::Bool = kind ≥ I_
             seterrno!(I, dst)
             return nothing
         end
-        S.out = dst ≡ I.world.stdout ? I.out : dst ≡ I.world.stderr ? Writer("/dev/stderr", dst; limit = 0, owned = false) :
-                Writer(name, dst; eachprint = isterminal(dst))
+        S.out = dst ≡ I.world.stdout ? I.out :
+                dst ≡ I.world.stderr ? Writer("/dev/stderr", dst; limit = 0, owned = false, crlf = textout(I, dst)) :
+                Writer(name, dst; eachprint = isterminal(dst), crlf = textout(I, dst))
         isreversing(I) && (S.out = reversedwriter(I, S.out))
     elseif kind == O_PIPE
         flushall(I)
@@ -633,14 +740,14 @@ function redirect!(I::Interp, name::String, kind::Int; reads::Bool = kind ≥ I_
             seterrno!(I, src)
             return nothing
         end
-        S.in = something(special, Reader(name, src, src ≢ I.world.stdin))
+        S.in = something(special, Reader(name, src, src ≢ I.world.stdin; text = textin(I, src)))
         S.in.timeout = () -> readtimeout(I, name)
         I.opts.lint && lintfile(I, src, name)
     elseif kind == I_PIPE
         flushall(I)
         pipe = MemPipe()
         S.job = startcommand(I, name, I.world.stdin, pipe)
-        S.in = Reader(name, pipe)
+        S.in = Reader(name, pipe; text = textin(I, pipe))
         S.in.timeout = () -> readtimeout(I, name)
     else
         if name == "/magic/mirror" && I.extensions ≢ nothing && (I.extensions::Extensions).mirror
@@ -667,7 +774,7 @@ function redirect!(I::Interp, name::String, kind::Int; reads::Bool = kind ≥ I_
         to, from = MemPipe(), MemPipe()
         S.job = startcommand(I, name, to, from; terminal = hasprocinfo(I, name, "pty") ? (to, from) : nothing)
         S.out = Writer(name, to; eachprint = true)
-        S.in = Reader(name, from)
+        S.in = Reader(name, from; text = textin(I, from))
         S.in.timeout = () -> readtimeout(I, name)
     end
     T.open[key] = S
@@ -826,7 +933,7 @@ function openmain!(I::Interp{N}) where {N}
     I.noargs = false
     seterrno!(I, 0)
     I.special[S_FILENAME].val = input(N, "-")
-    I.input = Reader("-", I.world.stdin, false)
+    I.input = Reader("-", I.world.stdin, false; text = textin(I, I.world.stdin))
     I.input.timeout = () -> readtimeout(I, "-")
     return true
 end
@@ -843,7 +950,7 @@ function startfile!(I::Interp, name::String)
         R = Reader(name, NullIO())
         R.errnum = src
     else
-        R = Reader(name, src, src ≢ I.world.stdin)
+        R = Reader(name, src, src ≢ I.world.stdin; text = textin(I, src))
         R.timeout = () -> readtimeout(I, name)
         I.opts.lint && lintfile(I, src, name)
     end

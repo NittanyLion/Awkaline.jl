@@ -22,6 +22,8 @@ Base.@kwdef mutable struct Options
     optimize::Bool = true           # off with `-s`; then fewer constants are known in time
     dumpvars::Union{Nothing,String} = nothing
     genpot::Bool = false
+    crlf::Int = 0                   # what `AWKALINE_CRLF` asks, see `crlfmode`
+    stdcrlf::Int = 0                # what `BINMODE` left of that when the program began, for standard input and output
 end
 
 "A piece of program text: a file, or a command-line argument when `name` is empty."

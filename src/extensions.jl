@@ -667,7 +667,7 @@ function isreversing(I::Interp)
 end
 
 "The same writer, but one that turns everything around."
-reversedwriter(I::Interp, w::Writer) = Writer(w.name, w.dst, w.buf, w.limit, w.eachprint, w.owned && w ≢ I.out, true)
+reversedwriter(I::Interp, w::Writer) = Writer(w.name, w.dst, w.buf, w.limit, w.eachprint, w.owned && w ≢ I.out, true, w.crlf)
 
 LIBRARIES["revoutput"] = Library("revoutput extension: version 1.1", ExtFunction[],
     (I, X) -> (X.reversing = true; v = variable(I, "REVOUT"); (v ≡ nothing || v.tag == T_NEW) && setglobal!(I, "REVOUT", num(I, 0))))
@@ -749,7 +749,7 @@ function extbegin(I::Interp, args)
     end
     X.edited = temp
     X.saved = (I.world.stdout, I.out)
-    changeoutput!(I, file, Writer("/dev/stdout", file; owned = false))
+    changeoutput!(I, file, Writer("/dev/stdout", file; owned = false, crlf = textout(I, file)))
     return num(I, 0)
 end
 
